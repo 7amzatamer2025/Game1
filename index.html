@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ملف القضية</title>
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1d2b36;color:#eee8da;font:17px/1.7 Tajawal,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1,h2,h3{font-family:Lalezar,sans-serif;font-weight:400;margin:14px 0 6px}h1{font-size:44px}
+.card{background:#eee8da;color:#20262b;padding:12px 16px;margin:10px 0;border-inline-start:6px solid #b8323a;border-radius:3px}
+.card img{width:64px;height:64px;object-fit:cover;float:left}
+button,input,textarea,select{font:inherit;padding:10px;border-radius:4px;border:1px solid #789;box-sizing:border-box}
+input,textarea,select{width:100%;margin:4px 0}
+button{background:#b8323a;color:#fff;border:0;cursor:pointer;margin:4px 0;width:100%}button:disabled{opacity:.45}
+.secret{color:#8c1f27;font-weight:700}
+
+body{background:radial-gradient(ellipse at 50% -10%,#5a4a33,#171c24 55%,#0c0f14) fixed;min-height:100vh}
+h1{text-align:center;font-size:58px;color:#f2c66d;text-shadow:0 0 30px #f2a93b88;line-height:1.3}
+h2,h3{color:#f2c66d}.card h3{color:#8c1f27;margin-top:0;font-size:24px}
+.card{position:relative;background:linear-gradient(160deg,#f6efdc,#ddd0b0);border:0;box-shadow:0 12px 24px #0009;padding-top:20px;transform:rotate(-.4deg)}
+.card:nth-of-type(even){transform:rotate(.5deg)}
+.card:before{content:"";position:absolute;top:-7px;left:50%;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a80,#8c1f27);box-shadow:0 3px 4px #0007}
+.secret{margin-top:8px;border-top:2px dashed #8c1f27;padding-top:6px}
+button{box-shadow:0 4px 0 #6d1a1f}button:active{transform:translateY(3px);box-shadow:none}
+#clock{font:48px Lalezar;text-align:center;color:#f2c66d}
+#notes{max-width:608px;margin:0 auto 30px;padding:0 16px}
+#chat{max-width:608px;margin:0 auto 20px;padding:0 16px}#msgs{max-height:220px;overflow:auto;background:#0006;border-radius:6px;padding:0 12px}#msgs p{margin:6px 0;overflow-wrap:anywhere}
+</style></head><body><button onclick="toggleVoice(this)" style="width:auto;display:block;margin:8px auto">🔊 شغّل الراوي</button><main id="app"></main><details id="notes" hidden><summary>🗒️ دفتر ملاحظاتي</summary><textarea rows="5" placeholder="مين بيكدب؟"></textarea></details>
+<section id="chat" hidden><h3>💬 شات الغرفة</h3><div id="msgs"></div><input id="msg" maxlength="200" placeholder="اكتب واضغط Enter" onkeydown="if(event.key=='Enter')send()"><button onclick="send()">ابعت</button></section>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// حط هنا إعدادات Firebase. طول ما هي null اللعبة بتشتغل تجريبي بين تابات نفس المتصفح
+const FIREBASE_CONFIG = {apiKey:"AIzaSyAGQxbuWR4zDkSETMkdXpLXknM-OobrVt8",authDomain:"games1-a99cf.firebaseapp.com",databaseURL:"https://games1-a99cf-default-rtdb.europe-west1.firebasedatabase.app",projectId:"games1-a99cf",appId:"1:887082382749:web:1cb2975132b46a5580ab74"};
+
+const C=(e,n,p,s)=>({img:e,name:n,pub:p,sec:s});
+const BUILTIN={
+villa:{title:"شاي الساعة عشرة",desc:"موت مفاجئ في فيلا الحاج منصور",victim:"الحاج منصور، صاحب مخازن أدوية",crime:"اتوجد ميت في مكتبه، وجنبه كوباية شاي.",killer:2,
+chars:[C("👩","نادية","مرات منصور","انتي اللي بتديله دوا القلب كل يوم، ومتخانقة معاه على الورث."),C("🧑","كريم","ابن منصور","عليك ديون، وأبوك رفض يسددها الليلة."),C("🩺","دكتور سامي","طبيب العيلة","كنت بتورّد لمخازنه أدوية مضروبة، وهو اكتشف."),C("👵","أم حسن","الطباخة","انتي اللي عملتي الشاي وسبتيه في المطبخ شوية."),C("💼","طارق","شريك منصور","كنت بتسحب من حساب الشركة من وراه.")],
+clues:["الموت بسبب جرعة كبيرة من دوا القلب دابت في الشاي.","الشاي اتساب في المطبخ عشر دقايق، واتشاف ظل راجل داخل.","في المكتب ورقة: منصور كان هيبلغ النقابة بكرة عن أدوية مضروبة.","في زبالة المطبخ قفاز طبي عليه بودرة نفس الدوا."]},
+stage:{title:"الفصل الأخير",desc:"كشاف يقع على المخرج وقت البروفة",victim:"المخرج فؤاد",crime:"كشاف تقيل وقع عليه وهو على المسرح.",killer:4,
+chars:[C("💃","ليلى","البطلة","فؤاد هددك يشيلك من الدور."),C("🕺","مازن","البطل البديل","نفسك في دور البطولة من سنين."),C("🔧","عم صبري","عامل الإضاءة","سبت مكانك وقت البروفة ومخبي ده."),C("💰","هالة","المنتجة","عاملة تأمين كبير على العرض."),C("✒️","يوسف","المؤلف، ومسوداته كلها بقلم أخضر","فؤاد سرق مسرحيتك وهيعلنها باسمه.")],
+clues:["حبل الكشاف مقطوع بمقص، مش تالف.","الكشاف وقع على علامة وقوف المشهد التالت، والقاتل حافظ النص.","فؤاد كان هيعلن الليلة إنه هو مؤلف المسرحية.","على طرف الحبل أثر حبر أخضر."]},
+train:{title:"قطر الصعيد",desc:"جريمة في عربية النوم وتمثال مختفي",victim:"رأفت، تاجر أنتيكات",crime:"اتقتل في كابينته والتمثال اختفى.",killer:2,
+chars:[C("📰","سلمى","صحفية","ركبتي القطر مخصوص عشان تفضحي رأفت."),C("🎖️","العقيد حسام","ضابط متقاعد","رأفت كان ماسك عليك ورقة قديمة."),C("🗂️","منى","مساعدة رأفت وماسكة خزنته","بدلتي التمثال الأصلي بنسخة، وهو بدأ يشك."),C("🗺️","فادي","مرشد سياحي","متفق مع مشتري أجنبي على التمثال."),C("🎫","عبده","الكمساري","معاك مفتاح كل الكباين وبتاخد رشاوي.")],
+clues:["الكابينة كانت مقفولة بمفتاح من برا والباب سليم.","راكب سمع خناقة وشم بعدها برفان حريمي.","التمثال الأصلي اتبدل من شهر، ومحدش بيوصله غير اللي معاه الخزنة.","إيصال ورشة تقليد تماثيل، متسجل عليه تليفون مكتب رأفت."]}};
+
+
+BUILTIN.wedding={title:"ليلة الفرح",desc:"العمدة يختفي وسط الزغاريد",victim:"العمدة جابر",crime:"اتوجد مقتول في المخزن ورا صوان الفرح.",killer:2,chars:[
+C("👰","هند","بنت أخو العمدة والعروسة. كنتي في أوضتك بتجهزي.","العمدة كان غاصبك على الجوازة وخرجتي من الأوضة سر."),
+C("📜","الشيخ سيد","المأذون. كنت مستني الشهود عشان تكتب الكتاب.","كتبت للعمدة عقد أرض مزور وأخدت تمنه."),
+C("🪖","فتحي","شيخ الغفر. بتقول إنك كنت على البوابة طول الليل.","بعت سلاح من العهدة والعمدة عرف."),
+C("🧕","وفاء","أخت العمدة. كنتي بتوزعي الشربات.","أخوكي أكل ورثك وحلفتي تاخديه."),
+C("📷","رمزي","المصوراتي. كنت بتصور المعازيم.","عندك صور بتبتز بيها العمدة.")],
+clues:["الضربة بحاجة تقيلة وقت ضرب النار، عشان محدش يسمع.","صور البوابة الساعة ١١ مفيهاش حد واقف عليها.","دفتر العمدة: سلاح ناقص من العهدة، والبلاغ الصبح.","زرار نحاس ميري واقع جنب الجثة."]};
+BUILTIN.server={title:"سيرفر نص الليل",desc:"موت في شركة برمجيات بعد الشغل",victim:"المهندس شريف، مدير الشركة",crime:"اتكهرب وهو بيفتح أوضة السيرفرات.",killer:3,chars:[
+C("👨‍💻","عمر","مبرمج. كنت سهران تقفل تسليم بكرة.","سارق كود الشركة لمشروعك الخاص."),
+C("🎨","ندى","مصممة. بتقولي إنك مشيتي الساعة ١٠.","رجعتي تمسحي استقالة غاضبة من على مكتبه."),
+C("🧮","هشام","مدير الحسابات. كنت بتراجع المرتبات.","بتحول فلوس لحساب وهمي."),
+C("🖥️","ريم","مسؤولة السيرفرات. بتقولي إنك كنتي بتتعشي برا.","بتبيعي بيانات العملاء."),
+C("🔑","عم رجب","أمن المبنى. بتمر على الأدوار كل ساعة.","نمت ساعتين وزورت دفتر المرور.")],
+clues:["سلك الكهربا اتوصل بمقبض الباب عمدًا.","الكاميرات اتقفلت الساعة ١١:٤٠ من حساب أدمن.","شريف طلب يراجع بكرة سجل نسخ بيانات العملاء.","جوانتي عزل كهربا في درج مكتب فريق السيرفرات."]};
+const MORE={villa:[["بتقولي إنك طلعتي تنامي ٩ ونص.","وسمعتي صوت راجل في المكتب وسكتي."],["بتقول إنك كنت برا مع صحابك.","الحقيقة إنك رجعت تفتح خزنة أبوك."],["بتقول إنك كشفت عليه ومشيت الساعة ٩.","ورجعت بعدها من باب المطبخ."],["شغالة في البيت من ٢٠ سنة.","وسمعتي منصور بيزعق في التليفون عن أدوية."],["جيت تمضّي ورق ومشيت بدري.","وعربيتك فضلت راكنة ورا الفيلا."]],
+stage:[["كنتي بتغيري هدومك في أوضتك.","وشفتي خيال فوق السقالة."],["كنت بتحفظ في الكواليس.","وسمعت فؤاد بيتخانق مع المؤلف."],["مسؤول عن كل كشاف في المسرح.","وسبت السلم مفرود وخرجت."],["كنتي بتراجعي التذاكر.","والعرض لو اتلغى هتكسبي."],["بتقول إنك كنت قاعد في الصالة.","وكنت فوق السقالة قبلها بدقايق."]],
+train:[["كنتي بتكتبي في عربية الأكل.","وصورتي رأفت مع مشتري."],["نمت بدري في كابينتك.","وكنت صاحي وسمعت باب بيتقفل."],["بتقولي إنك كنتي نايمة.","ودخلتي كابينته بعد نص الليل."],["بتحكي للسياح عن المعابد.","والمشتري مستنيك في أسوان."],["بتلف على التذاكر.","وأجرت المفتاح لحد قبل كده."]]};
+for(const k in MORE)MORE[k].forEach(([a,b],i)=>{const c=BUILTIN[k].chars[i];c.pub+='. '+a;c.sec+=' '+b});
+const REVEAL={
+villa:["الساعة ٩ دكتور سامي كشف على منصور وعمل نفسه ماشي. منصور قاله إنه هيبلغ النقابة بكرة.","سامي لف ورجع من باب المطبخ، وأم حسن سايبة الشاي. ده الظل اللي اتشاف.","لبس قفاز ودوّب جرعة كبيرة من دوا القلب في الكوباية.","رمى القفاز في زبالة المطبخ ونسي إن عليه بودرة الدوا."],
+stage:["يوسف عرف إن فؤاد هيعلن الليلة إن المسرحية بتاعته.","طلع السقالة وعم صبري مش موجود، ومعاه مقص وإيده عليها حبر أخضر.","استنى فؤاد يقف على علامة المشهد التالت اللي هو حافظها.","قص الحبل ونزل قعد في الصالة كأنه ماتحركش."],
+train:["منى بدلت التمثال الأصلي من شهر بنسخة من ورشة تقليد.","رأفت بدأ يشك، وقرر يفحصه لما يوصل.","بعد نص الليل دخلت كابينته واتخانقوا وقتلته، وريحة برفانها فضلت.","قفلت الباب من برا بنسختها من المفتاح وأخدت النسخة المزيفة عشان ماتتفحصش."],
+wedding:["العمدة اكتشف إن سلاح ناقص من العهدة وكتبها في دفتره.","فتحي ساب البوابة ونادى العمدة على المخزن.","استنى ضرب النار وضربه بعصاية الغفر.","وهم بيتشدوا وقع زرار من بدلته الميري."],
+server:["ريم عرفت إن شريف هيراجع سجل نسخ البيانات بكرة.","الساعة ١١:٤٠ قفلت الكاميرات بحساب الأدمن.","لبست جوانتي العزل ووصلت سلك الكهربا بمقبض الباب.","بعتت لشريف إن السيرفر واقع، فجه يفتح الباب."]};
+for(const k in REVEAL)BUILTIN[k].reveal=REVEAL[k];
+let db=null;if(FIREBASE_CONFIG){firebase.initializeApp(FIREBASE_CONFIG);db=firebase.database()}
+const LS=()=>JSON.parse(localStorage.getItem('mg')||'{}');
+function set(path,val){if(db)return db.ref(path).set(val);const t=LS(),k=path.split('/'),l=k.pop();let o=t;k.forEach(x=>o=o[x]=o[x]||{});o[l]=val;localStorage.setItem('mg',JSON.stringify(t))}
+const get=p=>db?db.ref(p).get().then(s=>s.val()):Promise.resolve(p.split('/').reduce((o,k)=>o&&o[k],LS())||null);
+let timer;function watch(p,cb){if(db)return db.ref(p).on('value',s=>cb(s.val()));let last;const f=()=>get(p).then(v=>{const j=JSON.stringify(v);if(j!==last){last=j;cb(v)}});clearInterval(timer);timer=setInterval(f,600);f()}
+
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pid=sessionStorage.pid||(sessionStorage.pid=Math.random().toString(36).slice(2,9));
+let code,R,stories={...BUILTIN};
+const btn=(t,f,off)=>`<button ${off?'disabled':''} onclick="${f}">${t}</button>`;
+const pic=i=>/^https?:/.test(i)?`<img src="${esc(i)}" alt="">`:esc(i);
+const card=(c,sec)=>`<div class="card"><h3>${pic(c.img)} ${esc(c.name)}</h3><b>تقدر تقول:</b> ${esc(c.pub)}${sec?`<div class="secret">الجزء الخاص: ${esc(sec)}</div>`:''}</div>`;
+
+async function home(){
+ Object.assign(stories,await get('stories')||{});
+ app.innerHTML=`<h1>ملف القضية</h1><input id="nm" placeholder="اسمك" maxlength="20">
+ <h2>افتح غرفة</h2><select id="st">${Object.entries(stories).map(([k,s])=>`<option value="${esc(k)}">${esc(s.title)}: ${esc(s.desc)}</option>`).join('')}</select>${btn('اعمل غرفة','create()')}
+ <h2>ادخل غرفة</h2><input id="cd" placeholder="كود الغرفة" value="${esc(new URLSearchParams(location.search).get('room')||'')}">${btn('ادخل','join()')}
+ <p><a style="color:#eee8da" href="#admin" onclick="admin()">لوحة الأدمن</a></p>`}
+const myName=()=>$('#nm').value.trim()||(alert('اكتب اسمك الأول'),0);
+async function create(){const n=myName();if(!n)return;code=Math.random().toString(36).slice(2,7).toUpperCase();
+ await set('rooms/'+code,{host:pid,story:stories[$('#st').value],phase:'lobby',round:0,players:{[pid]:{name:n}}});enter()}
+async function join(){const n=myName();if(!n)return;code=$('#cd').value.trim().toUpperCase();
+ const r=/^[A-Z0-9]{5}$/.test(code)&&await get('rooms/'+code);if(!r)return alert('الكود مش موجود');
+ if(!r.players[pid]){if(r.phase!='lobby'||Object.keys(r.players).length>=5)return alert('الغرفة مقفولة أو كاملة');await set(`rooms/${code}/players/${pid}`,{name:n})}enter()}
+function enter(){sessionStorage.room=code;watch('rooms/'+code,r=>{if(r){R=r;draw()}})}
+
+const up=o=>Object.entries(o).forEach(([k,v])=>set(`rooms/${code}/${k}`,v));
+const mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+function start(){const ids=mix(Object.keys(R.players)),k=R.story.killer;
+ const chars=mix([0,1,2,3,4].filter(i=>i!=k)).slice(0,ids.length-1).concat(k),order=mix(chars);
+ ids.forEach((id,i)=>set(`rooms/${code}/players/${id}/char`,order[i]));up({phase:'intro'})}
+const talk=()=>up({votes:null,tie:null,result:null,round:R.round+1,phase:'talk',end:Date.now()+180000});
+const vote=id=>set(`rooms/${code}/votes/${pid}`,id);
+function tally(){const n={};Object.values(R.votes||{}).forEach(v=>n[v]=(n[v]||0)+1);
+ const max=Math.max(...Object.values(n)),top=Object.keys(n).filter(i=>n[i]==max);
+ const text=Object.entries(n).map(([i,c])=>`${R.players[i].name}: ${c}`).join('، ');
+ if(R.round<4)return up({phase:'res',result:text});
+ if(top.length>1&&!R.tie)return up({tie:top,votes:null});
+ up({phase:'end',result:text,win:top.length==1&&R.players[top[0]].char==R.story.killer})}
+
+function draw(){drawChat();narrate();const s=R.story,P=R.players,me=P[pid],host=R.host==pid,ids=Object.keys(P),V=R.votes||{};
+ const hb=(t,f,off)=>host?btn(t,f,off):'<p>مستنيين صاحب الغرفة…</p>';
+ let h=`<h2>${esc(s.title)}</h2>`;
+ if(R.phase=='lobby'){h+=`<p>الكود: <b>${code}</b><br></p>${btn('انسخ رابط الدعوة',"navigator.clipboard.writeText(location.href.split(/[?#]/)[0]+'?room='+code)")}${ids.map(i=>`<div class="card">${esc(P[i].name)}</div>`).join('')}${hb('ابدأ اللعبة (من 3 لـ 5)','start()',ids.length<3)}`}
+ else{ if(me.char==null)return;
+  const mine=s.chars[me.char],isK=me.char==s.killer,taken=ids.map(i=>P[i].char);
+  h+=`<div class="card"><b>الضحية: ${esc(s.victim)}</b><br>${esc(s.crime)}</div><h3>شخصيتك (ماتوريهاش لحد)</h3>${btn(shown?'خبّي الجزء الخاص':'اكشف الجزء الخاص','shown=!shown;draw()')}${card(mine,shown?(isK?'إنت القاتل. ':'إنت بريء. ')+mine.sec:'')}
+  <h3>اللاعبين</h3>${ids.map(i=>card({...s.chars[P[i].char],name:P[i].name+' في دور '+s.chars[P[i].char].name})).join('')}
+  <h3>شخصيات مكشوفة (أبرياء)</h3>${s.chars.map((c,i)=>taken.includes(i)?'':card(c,c.sec)).join('')||'<p>مفيش</p>'}`;
+  if(R.round)h+=`<h3>الأدلة</h3>${s.clues.slice(0,R.round).map((c,i)=>`<div class="card">دليل ${i+1}: ${esc(c)}</div>`).join('')}`;
+  if(R.phase=='intro')h+=hb('ابدأ الجولة الأولى','talk()');
+  if(R.phase=='talk')h+=`<p>الجولة ${R.round} من 4: اتناقشوا واتهموا بعض.</p><div id="clock"></div>${hb('افتح التصويت',"up({phase:'vote'})")}`;
+  if(R.phase=='vote'){h+=`<h3>${R.round<4?'بتشك في مين؟':R.tie?'تعادل! إعادة أخيرة':'التصويت الحاسم: مين القاتل؟'}</h3>`+
+   (R.tie||ids).filter(i=>i!=pid).map(i=>btn(esc(P[i].name)+(V[pid]==i?' ✔':''),`vote('${i}')`)).join('')+
+   `<p>صوّت ${Object.keys(V).length} من ${ids.length}</p>`+(host?btn('اعرض النتيجة','tally()',Object.keys(V).length<ids.length):'')}
+  if(R.phase=='res')h+=`<div class="card">أصوات الاشتباه: ${esc(R.result)}</div>${hb('الجولة اللي بعدها','talk()')}`;
+  if(R.phase=='end')h+=`<h1>${R.win?'القاتل اتكشف!':'القاتل هرب!'}</h1><div class="card">القاتل: ${esc(s.chars[s.killer].name)} (${esc(P[ids.find(i=>P[i].char==s.killer)].name)})<br>${esc(R.result)}</div><h3>إزاي حصلت الجريمة؟</h3>${(s.reveal||s.clues).slice(0,step).map((t,i)=>`<div class="card reveal">${i+1}. ${esc(t)}</div>`).join('')}${step<(s.reveal||s.clues).length?btn('🎬 المشهد اللي بعده','next()'):''}${btn('الرئيسية','sessionStorage.removeItem("room");location.reload()')}`}
+ app.innerHTML=h;const nt=$('#notes');nt.hidden=R.phase=='lobby';const ta=nt.querySelector('textarea'),key='note'+code+pid;if(document.activeElement!=ta)ta.value=localStorage.getItem(key)||'';ta.oninput=()=>localStorage.setItem(key,ta.value)}
+let shown=false,step=0,voice=false,said='',audio;
+function say(t){if(!voice||!window.speechSynthesis)return;t.split(/[.،]/).filter(x=>x.trim()).forEach(x=>{const u=new SpeechSynthesisUtterance(x);u.lang='ar-EG';u.rate=.9;speechSynthesis.speak(u)})}
+function narrate(){const s=R.story,key=R.phase+R.round;if(!voice||key==said)return;said=key;speechSynthesis?.cancel();if(R.phase=='intro')say(s.desc+'. '+s.victim+'. '+s.crime);if(R.phase=='talk')say('الدليل رقم '+R.round+'. '+s.clues[R.round-1]);if(R.phase=='end')say(R.win?'القاتل اتكشف':'القاتل هرب')}
+function toggleVoice(b){voice=!voice;b.textContent=voice?'🔇 اقفل الراوي':'🔊 شغّل الراوي';if(!voice){speechSynthesis?.cancel();audio?.close();audio=null;return}
+audio=new AudioContext();const g=audio.createGain(),l=audio.createOscillator(),lg=audio.createGain();g.gain.value=.04;g.connect(audio.destination);l.frequency.value=.25;lg.gain.value=.025;l.connect(lg).connect(g.gain);l.start();[55,58].forEach(f=>{const o=audio.createOscillator();o.type='triangle';o.frequency.value=f*2;o.connect(g);o.start()});said='';if(R)narrate()}
+function next(){const t=(R.story.reveal||R.story.clues)[step++];draw();say(t)}
+function send(){const i=$('#msg'),t=i.value.trim();if(!t)return;i.value='';set(`rooms/${code}/chat/${Date.now()}_${pid}`,{n:R.players[pid].name,t})}
+function drawChat(){$('#chat').hidden=false;const m=$('#msgs'),a=Object.entries(R.chat||{}).sort(([x],[y])=>x.localeCompare(y)).slice(-60),html=a.map(([,v])=>`<p><b>${esc(v.n)}:</b> ${esc(v.t)}</p>`).join('');if(m.innerHTML!=html){m.innerHTML=html;m.scrollTop=m.scrollHeight}}
+setInterval(()=>{const e=$('#clock');if(!e||!R)return;const s=Math.max(0,Math.ceil((R.end-Date.now())/1000));e.textContent=s?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'الوقت خلص، صوّتوا'},500);
+
+const ADMIN_PASS='1234'; // غيّر الباسورد من هنا
+function admin(){if(sessionStorage.adm!=ADMIN_PASS){if(prompt('باسورد الأدمن')!==ADMIN_PASS){location.hash='';return home()}sessionStorage.adm=ADMIN_PASS}clearInterval(timer);
+ const f=(id,t)=>`<textarea id="${id}" placeholder="${t}" rows="2"></textarea>`;
+ app.innerHTML=`<h1>قصة جديدة</h1>${f('title','اسم الجيم')+f('desc','وصف قصير')+f('victim','الضحية')+f('crime','تفاصيل الحادثة')}
+ ${[0,1,2,3,4].map(i=>`<h3>شخصية ${i+1}</h3>${f('n'+i,'الاسم')+f('i'+i,'رابط صورة أو إيموجي')+f('p'+i,'معلومات عامة')+f('s'+i,'معلومات سرية')}`).join('')}
+ <h3>القاتل</h3><select id="killer">${[0,1,2,3,4].map(i=>`<option value="${i}">شخصية ${i+1}</option>`).join('')}</select>
+ ${[0,1,2,3].map(i=>f('c'+i,'دليل '+(i+1))).join('')+f('reveal','تمثيل الجريمة: كل مشهد في سطر')+btn('احفظ القصة','save()')+btn('رجوع','location.hash="";home()')}`}
+async function save(){const v=id=>$('#'+id).value.trim();
+ if([...document.querySelectorAll('textarea')].some(t=>!t.value.trim()))return alert('املا كل الخانات');
+ await set('stories/s'+Date.now(),{title:v('title'),desc:v('desc'),victim:v('victim'),crime:v('crime'),killer:+v('killer'),chars:[0,1,2,3,4].map(i=>C(v('i'+i),v('n'+i),v('p'+i),v('s'+i))),clues:[0,1,2,3].map(i=>v('c'+i)),reveal:v('reveal').split('\n')});
+ alert('القصة اتحفظت');location.hash='';home()}
+
+(async()=>{if(location.hash=='#admin')return admin();const c=sessionStorage.room;if(c&&(await get('rooms/'+c))?.players?.[pid]){code=c;enter()}else home()})();
+</script></body></html>
