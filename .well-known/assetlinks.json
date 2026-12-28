@@ -1,1 +1,8 @@
-
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.game1_lac_seven.twa",
+        "sha256_cert_fingerprints": ["8B:8E:1A:C2:1A:BE:FC:DF:8E:52:45:71:A2:31:D3:41:EF:CE:EB:7B:52:97:BB:85:97:3F:35:1F:44:4A:9C:04"]
+      }
+    }]
