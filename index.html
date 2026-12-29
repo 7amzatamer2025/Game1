@@ -25,8 +25,11 @@ button{box-shadow:0 4px 0 #6d1a1f}button:active{transform:translateY(3px);box-sh
 #chat{max-width:608px;margin:0 auto 20px;padding:0 16px}#msgs{max-height:220px;overflow:auto;background:#0006;border-radius:6px;padding:0 12px}#msgs p{margin:6px 0;overflow-wrap:anywhere}
 .tabs{display:flex;gap:6px}.av{width:28px;height:28px;border-radius:50%;vertical-align:middle;float:none}.m{margin:8px 0;overflow-wrap:anywhere}.m a{cursor:pointer;color:#f2c66d;font-size:13px}.m small{display:block;opacity:.7;border-inline-start:3px solid #f2c66d;padding-inline-start:6px}.men{background:#f2c66d33}#at button{width:auto;margin:2px}.wa{display:block;text-align:center;background:#1fa855;color:#fff;padding:12px;border-radius:30px;text-decoration:none}
 .card{animation:in .5s ease both}@keyframes in{from{opacity:0;translate:0 24px}}h1{animation:glow 2s infinite alternate}@keyframes glow{to{text-shadow:0 0 45px #ffb347}}.fall{position:fixed;top:-40px;font-size:30px;animation:fall 3s linear forwards;pointer-events:none}@keyframes fall{to{top:105vh;rotate:360deg}}
-</style></head><body><button onclick="toggleVoice(this)" style="width:auto;display:block;margin:8px auto">🔊 شغّل الراوي</button><main id="app"></main><details id="notes" hidden><summary>🗒️ دفتر ملاحظاتي</summary><textarea rows="5" placeholder="مين بيكدب؟"></textarea></details>
+#back{width:auto;position:fixed;top:8px;inset-inline-start:8px;z-index:5;padding:6px 12px}#bar{max-width:608px;margin:auto;padding:0 16px}
+#bar2{max-width:608px;margin:auto;padding:0 16px}#tm{text-align:center}footer{text-align:center;max-width:608px;margin:auto;padding:16px}footer a{color:#f2c66d}footer .wa{color:#fff}
+</style></head><body><button onclick="toggleVoice(this)" style="width:auto;display:block;margin:8px auto">🔊 شغّل الراوي</button><button id="back" onclick="back()">⬅ رجوع</button><div id="bar"></div><div id="bar2"></div><h2 id="tm"></h2><main id="app"></main><details id="notes" hidden><summary>🗒️ دفتر ملاحظاتي</summary><textarea rows="5" placeholder="مين بيكدب؟"></textarea></details>
 <section id="chat" hidden><h3>💬 شات الغرفة</h3><div id="msgs"></div><input id="msg" maxlength="200" placeholder="اكتب واضغط Enter" onkeydown="if(event.key=='Enter')send()"><div id="rp"></div><div id="at"></div><button onclick="send()">ابعت</button><button id="mic" onclick="rec()">🎤 سجل فويس</button><button onclick="$('#stk').hidden=!$('#stk').hidden;stickers()">🧩 استيكرات</button><div id="stk" hidden></div></section>
+<footer><a class="wa" href="https://files.fm/u/22y47an3b35enpd2" target="_blank" rel="noopener">⬇️ نزّل اللعبة من هنا</a><p><a href="https://wa.me/201097067021" target="_blank">لو في مشكلة كلمني: 01097067021</a></p><p>صنع بواسطة 𝐄𝐋 𝐙𝐎𝐙 🥀</p></footer>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
@@ -73,13 +76,13 @@ server:["ريم عرفت إن شريف هيراجع سجل نسخ البيانا
 for(const k in REVEAL)BUILTIN[k].reveal=REVEAL[k];
 let db=null;if(FIREBASE_CONFIG){firebase.initializeApp(FIREBASE_CONFIG);db=firebase.database()}
 const LS=()=>JSON.parse(localStorage.getItem('mg')||'{}');
-function set(path,val){if(db)return db.ref(path).set(val);const t=LS(),k=path.split('/'),l=k.pop();let o=t;k.forEach(x=>o=o[x]=o[x]||{});o[l]=val;localStorage.setItem('mg',JSON.stringify(t))}
+function set(path,val){if(db)return db.ref(path).set(val);const t=LS(),k=path.split('/'),l=k.pop();let o=t;k.forEach(x=>o=o[x]=o[x]||{});val==null?delete o[l]:o[l]=val;localStorage.setItem('mg',JSON.stringify(t))}
 const get=p=>db?db.ref(p).get().then(s=>s.val()):Promise.resolve(p.split('/').reduce((o,k)=>o&&o[k],LS())||null);
 let timer;function watch(p,cb){if(db)return db.ref(p).on('value',s=>cb(s.val()));let last;const f=()=>get(p).then(v=>{const j=JSON.stringify(v);if(j!==last){last=j;cb(v)}});clearInterval(timer);timer=setInterval(f,600);f()}
 
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const pid=sessionStorage.pid||(sessionStorage.pid=Math.random().toString(36).slice(2,9));
+let pid=Math.random().toString(36).slice(2,9);
 let code,R,stories={...BUILTIN};
 const btn=(t,f,off)=>`<button ${off?'disabled':''} onclick="${f}">${t}</button>`;
 const pic=i=>/^(https?:|data:image)/.test(i)?`<img src="${esc(i)}" alt="">`:esc(i);
@@ -96,7 +99,7 @@ async function create(){const n=myName();if(!n)return;code=Math.random().toStrin
  await set('rooms/'+code,{host:pid,story:stories[$('#st').value],phase:'lobby',round:0,players:{[pid]:{name:n,photo:ME.photo||null}}});enter()}
 async function join(){const n=myName();if(!n)return;code=$('#cd').value.trim().toUpperCase();
  const r=/^[A-Z0-9]{5}$/.test(code)&&await get('rooms/'+code);if(!r)return alert('الكود مش موجود');
- if(!r.players[pid]){if(r.phase!='lobby'||Object.keys(r.players).length>=(r.game?8:5))return alert('الغرفة مقفولة أو كاملة');await set(`rooms/${code}/players/${pid}`,{name:n,photo:ME.photo||null})}enter()}
+ pid=Object.keys(r.players).find(i=>r.players[i].name==ME.name)||pid;if(!r.players[pid]){if(r.phase!='lobby'||Object.keys(r.players).length>=(r.set?.max||(r.game?8:5))){if(r.set?.nospec)return alert('الغرفة مقفولة');return set(`rooms/${code}/specs/${pid}`,{name:n}).then(enter)}await set(`rooms/${code}/players/${pid}`,{name:n,photo:ME.photo||null})}enter()}
 function enter(){sessionStorage.room=code;watch('rooms/'+code,r=>{if(r){R=r;draw()}})}
 
 const up=o=>Object.entries(o).forEach(([k,v])=>set(`rooms/${code}/${k}`,v));
@@ -129,7 +132,7 @@ function draw(){if(R.game){drawChat();return party()}auto();const alive=Object.k
    (me.out?'<p>إنت خرجت، مالكش صوت.</p>':(R.tie||alive).filter(i=>i!=pid).map(i=>btn(esc(P[i].name)+(V[pid]==i?' ✔':''),`vote('${i}')`)).join(''))+`<p>صوّت ${Object.keys(V).length} من ${alive.length}</p>`}
   if(R.phase=='res')h+=`<div class="card">${esc(R.result)}</div>${me.out?'':btn('الجولة اللي بعدها','talk()')}`;
   if(R.phase=='end')award((me.char==s.killer)!=!!R.win?(me.char==s.killer?30:20):5,code);
-  if(R.phase=='end')h+=`<h1>${R.win?'القاتل اتكشف!':'القاتل هرب!'}</h1><div class="card">القاتل: ${esc(s.chars[s.killer].name)} (${esc(P[ids.find(i=>P[i].char==s.killer)].name)})<br>${esc(R.result)}</div><h3>إزاي حصلت الجريمة؟</h3>${(s.reveal||s.clues).slice(0,step).map((t,i)=>`<div class="card reveal">${i+1}. ${esc(t)}</div>`).join('')}${step<(s.reveal||s.clues).length?btn('🎬 المشهد اللي بعده','next()'):''}${btn('الرئيسية','sessionStorage.removeItem("room");location.reload()')}`}
+  if(R.phase=='end')h+=`<h1>${R.win?'القاتل اتكشف!':'القاتل هرب!'}</h1><div class="card">القاتل: ${esc(s.chars[s.killer].name)} (${esc(P[ids.find(i=>P[i].char==s.killer)].name)})<br>${esc(R.result)}</div>${summary()}<h3>إزاي حصلت الجريمة؟</h3>${(s.reveal||s.clues).slice(0,step).map((t,i)=>`<div class="card reveal">${i+1}. ${esc(t)}</div>`).join('')}${step<(s.reveal||s.clues).length?btn('🎬 المشهد اللي بعده','next()'):''}${btn('الرئيسية','localStorage.removeItem("room");location.reload()')}`}
  if(h!=lastH){app.innerHTML=lastH=h;fx()}const nt=$('#notes');nt.hidden=R.phase=='lobby';const ta=nt.querySelector('textarea'),key='note'+code+pid;if(document.activeElement!=ta)ta.value=localStorage.getItem(key)||'';ta.oninput=()=>localStorage.setItem(key,ta.value)}
 let shown=false,step=0,voice=false,said='',audio;
 function say(t){if(!voice||!window.speechSynthesis)return;t.split(/[.،]/).filter(x=>x.trim()).forEach(x=>{const u=new SpeechSynthesisUtterance(x);u.lang='ar-EG';u.rate=.9;speechSynthesis.speak(u)})}
@@ -147,7 +150,7 @@ function admin(){if(sessionStorage.adm!=ADMIN_PASS){if(prompt('باسورد ال
  app.innerHTML=`<h1>قصة جديدة</h1>${f('title','اسم الجيم')+f('desc','وصف قصير')+f('victim','الضحية')+f('crime','تفاصيل الحادثة')}
  ${[0,1,2,3,4].map(i=>`<h3>شخصية ${i+1}</h3>${f('n'+i,'الاسم')+f('i'+i,'رابط صورة أو إيموجي')+f('p'+i,'معلومات عامة')+f('s'+i,'معلومات سرية')}`).join('')}
  <h3>القاتل</h3><select id="killer">${[0,1,2,3,4].map(i=>`<option value="${i}">شخصية ${i+1}</option>`).join('')}</select>
- ${[0,1,2,3].map(i=>f('c'+i,'دليل '+(i+1))).join('')+f('reveal','تمثيل الجريمة: كل مشهد في سطر')+btn('احفظ القصة','save()')+btn('رجوع','location.hash="";home()')}`}
+ ${[0,1,2,3].map(i=>f('c'+i,'دليل '+(i+1))).join('')+f('reveal','تمثيل الجريمة: كل مشهد في سطر')+btn('احفظ القصة','save()')+btn('✍️ محتوى الألعاب','content()')+btn('رجوع','location.hash="";home()')}`}
 async function save(){const v=id=>$('#'+id).value.trim();
  if([...document.querySelectorAll('textarea')].some(t=>!t.value.trim()))return alert('املا كل الخانات');
  await set('stories/s'+Date.now(),{title:v('title'),desc:v('desc'),victim:v('victim'),crime:v('crime'),killer:+v('killer'),chars:[0,1,2,3,4].map(i=>C(v('i'+i),v('n'+i),v('p'+i),v('s'+i))),clues:[0,1,2,3].map(i=>v('c'+i)),reveal:v('reveal').split('\n')});
@@ -159,13 +162,13 @@ function beep(...f){ac=ac||new AudioContext();ac.resume();f.forEach((x,i)=>{cons
 document.addEventListener('click',e=>{if(e.target.tagName=='BUTTON')beep(330)});
 function fx(){const k=R.phase+R.round;if(k==lastPhase)return;lastPhase=k;if(R.phase=='talk')beep(196,185,147);if(R.phase=='vote')beep(440,440);if(R.phase=='end'){R.win?beep(523,659,784,1046):beep(300,250,200,120);for(let i=0;i<40;i++){const e=document.createElement('i');e.className='fall';e.textContent=R.win?'🎉':'🔪';e.style.cssText=`left:${Math.random()*95}%;animation-delay:${Math.random()}s`;document.body.append(e);setTimeout(()=>e.remove(),4000)}}}
 const shrink=(file,max,type)=>new Promise(res=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL(type,.8))};i.src=URL.createObjectURL(file)});
-function post(m){set(`rooms/${code}/chat/${Date.now()}_${pid}`,{n:ME.name,p:ME.photo||null,r:replyTo,...m});replyTo=null;$('#rp').textContent=''}
+function post(m){set(`rooms/${code}/chat/${Date.now()}_${pid}`,{n:ME.name,c:ME.cup||null,p:ME.photo||null,r:replyTo,...m});replyTo=null;$('#rp').textContent=''}
 function send(){const i=$('#msg'),t=i.value.trim();if(t)post({t});i.value='';$('#at').innerHTML=''}
 function reply(id){const m=R.chat[id];replyTo=m.n+': '+(m.t||(m.a?'🎤 فويس':'🧩 استيكر')).slice(0,40);$('#rp').textContent='↩ '+replyTo;$('#msg').focus()}
 document.addEventListener('input',e=>{if(e.target.id!='msg')return;const q=e.target.value.match(/@([^@]*)$/);$('#at').innerHTML=q?Object.values(R.players).filter(x=>x.name.startsWith(q[1])).map(x=>`<button data-at="${esc(x.name)}">@${esc(x.name)}</button>`).join(''):''});
 document.addEventListener('click',e=>{const n=e.target.dataset.at;if(!n)return;const i=$('#msg');i.value=i.value.replace(/@[^@]*$/,'@'+n+' ');$('#at').innerHTML='';i.focus()});
 function drawChat(){$('#chat').hidden=false;const m=$('#msgs');Object.entries(R.chat||{}).sort().forEach(([id,v])=>{if(seen.has(id))return;seen.add(id);const men=(v.t||'').includes('@'+ME.name);
-m.insertAdjacentHTML('beforeend',`<div class="m${men?' men':''}">${v.p?`<img class="av" src="${esc(v.p)}">`:'👤'} <b>${esc(v.n)}</b> <a onclick="reply('${id}')">↩ رد</a>${v.r?`<small>${esc(v.r)}</small>`:''}<div>${v.t?esc(v.t):v.a?`<audio controls src="${esc(v.a)}"></audio>`:`<img width="110" src="${esc(v.s)}">`}</div></div>`);m.scrollTop=m.scrollHeight;if(!first&&v.n!=ME.name)men?beep(880,1175,880):beep(700,900)});first=false}
+m.insertAdjacentHTML('beforeend',`<div class="m${men?' men':''}">${v.p?`<img class="av" src="${esc(v.p)}">`:'👤'} <b>${v.c?'🏆 ':''}${esc(v.n)}</b> <a onclick="reply('${id}')">↩ رد</a> ${['😂','🤔','🔪'].map(e=>`<a onclick="set('rooms/${code}/react/${id}/${pid}','${e}')">${e}</a>`).join(' ')} <small id="r_${id}"></small>${v.r?`<small>${esc(v.r)}</small>`:''}<div>${v.t?esc(v.t):v.a?`<audio controls src="${esc(v.a)}"></audio>`:`<img width="110" src="${esc(v.s)}">`}</div></div>`);m.scrollTop=m.scrollHeight;if(!first&&v.n!=ME.name)men?beep(880,1175,880):beep(700,900)});first=false;seen.forEach(id=>{const e=document.getElementById('r_'+id);if(e)e.textContent=Object.values(R.react?.[id]||{}).join('')})}
 async function rec(){if(mr?.state=='recording')return mr.stop();try{const s=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];mr=new MediaRecorder(s);mr.ondataavailable=e=>parts.push(e.data);mr.onstop=()=>{s.getTracks().forEach(t=>t.stop());$('#mic').textContent='🎤 سجل فويس';const f=new FileReader();f.onload=()=>post({a:f.result});f.readAsDataURL(new Blob(parts,{type:mr.mimeType}))};mr.start();const cur=mr;setTimeout(()=>cur.state=='recording'&&cur.stop(),30000);$('#mic').textContent='⏹ وقف وابعت'}catch(e){alert('اسمح للمايك الأول')}}
 const mine=()=>JSON.parse(localStorage.stk||'[]');
 function stickers(){$('#stk').innerHTML=mine().map((s,i)=>`<img width="60" src="${s}" onclick="post({s:mine()[${i}]})">`).join('')+'<p>➕ اعمل استيكر من صورة: <input type="file" accept="image/*" onchange="addSticker(this.files[0])"></p>'}
@@ -250,14 +253,51 @@ else if(R.phase=='vote'){
 if(g=='spy')x+='<h3>مين الجاسوس؟</h3>'+ids.filter(i=>i!=pid).map(i=>btn(nm(i)+(V[pid]==i?' ✔':''),`pick('${i}')`)).join('')+cnt(V);
 if(g=='who')x+=ids.filter(a=>a!=pid).sort((a,b)=>String(A[a]).localeCompare(String(A[b]))).map(a=>`<div class="card">${esc(A[a])}<select onchange="picks['${a}']=this.value"><option value="">مين قالها؟</option>${ids.filter(i=>i!=pid).map(i=>`<option value="${i}" ${picks[a]==i?'selected':''}>${nm(i)}</option>`).join('')}</select></div>`).join('')+btn('ابعت تخمينك',`pick({...picks,[pid]:1})`,!!V[pid])+cnt(V);
 if(g=='stop')x+='<p>دوس على الإجابة الغلط عشان ترفضها</p>'+ids.map(p=>`<div class="card"><h3>${nm(p)}</h3>${CATS.map((c,i)=>`<button style="width:auto" onclick="reject('${p}_${i}')">${c}: ${esc(A[p][i])}${(V[pid]||{})[p+'_'+i]?' ✖':''}</button>`).join(' ')}</div>`).join('')+btn('تمام، احسب',`set('rooms/${code}/ok/${pid}',1)`)+cnt(R.ok||{})}
-else{award(g=='esc'||(R.win||[]).includes(pid)?20:5,code+R.n);x+=`<div class="card">${esc(R.res)}</div>${host?btn('دور تاني',"up({phase:'lobby'})"):''}${btn('الرئيسية','sessionStorage.removeItem("room");location.reload()')}`}
+else{award(g=='esc'||(R.win||[]).includes(pid)?20:5,code+R.n);x+=`<div class="card">${esc(R.res)}</div>${host?btn('دور تاني',"up({phase:'lobby'})"):''}${btn('الرئيسية','localStorage.removeItem("room");location.reload()')}`}
 if(x!=lastH)app.innerHTML=lastH=x}
 const week=()=>'w'+Math.floor((Date.now()/864e5+4)/7);
-async function award(n,key){if(localStorage['got'+key])return;localStorage['got'+key]=1;const u=`users/${ME.name}/xp`,w=`rank/${week()}/${ME.name}`;ME.xp=(await get(u)||0)+n;localStorage.me=JSON.stringify(ME);set(u,ME.xp);set(w,(await get(w)||0)+n)}
-const levelLine=()=>{const l=Math.floor((ME?.xp||0)/100)+1,t=l>9?'👑 أسطورة':l>5?'💎 خبير':l>2?'🔎 محقق':'🌱 مبتدئ';return `<p>المستوى ${l} · ${t} · ${ME?.xp||0} نقطة</p>`};
+async function award(n,key){if(localStorage['got'+key])return;localStorage['got'+key]=1;const u=`users/${ME.name}/xp`,w=`rank/${week()}/${ME.name}`;ME.xp=(await get(u)||0)+n;localStorage.me=JSON.stringify(ME);set(u,ME.xp);if(!key.startsWith('day')){const s=await get(`users/${ME.name}/stats`)||{};s.played=(s.played||0)+1;if(n>5)s.wins=(s.wins||0)+1;if(R?.story&&R.players[pid]?.char==R.story.killer)s.killer=(s.killer||0)+1;ME.stats=s;localStorage.me=JSON.stringify(ME);set(`users/${ME.name}/stats`,s)}set(w,(await get(w)||0)+n)}
+const levelLine=()=>{const l=Math.floor((ME?.xp||0)/100)+1,t=l>9?'👑 أسطورة':l>5?'💎 خبير':l>2?'🔎 محقق':'🌱 مبتدئ';const s=ME?.stats||{};return `<p>${ME?.cup?'🏆 بطل الأسبوع اللي فات<br>':''}لعبت ${s.played||0} · كسبت ${s.wins||0} · قاتل ${s.killer||0}<br>المستوى ${l} · ${t} · ${ME?.xp||0} نقطة</p>`};
 const DAILY=[['حاجة كل ما تاخد منها تكبر؟','حفرة'],['له أسنان ومابيعضش؟','مشط'],['بيمشي من غير رجلين ويبكي من غير عينين؟','سحاب'],['حاجة تكسرها لو نطقت اسمها؟','صمت'],['كلها ثقوب وبتشيل الميه؟','اسفنجه'],['بيكتب ومابيقراش؟','قلم'],['له رقبة ومالوش راس؟','ازازه']];
 async function top10(){const d=Math.floor(Date.now()/864e5),r=Object.entries(await get('rank/'+week())||{}).sort((a,b)=>b[1]-a[1]).slice(0,10);
-app.innerHTML=`<h1>الترتيب</h1><div class="card">${r.map(([n,p],i)=>`${['🥇','🥈','🥉'][i]||i+1} ${esc(n)}: ${p}`).join('<br>')||'لسه مفيش نقط الأسبوع ده'}</div><div class="card"><h3>تحدي اليوم</h3>${DAILY[d%7][0]}<input id="dq">${btn('جاوب',`daily(${d})`,!!localStorage['gotday'+d+ME.name])}</div>${btn('رجوع','home()')}`}
-function daily(d){const f=t=>norm(t).replace(/^ال/,'').replace(/ة/g,'ه');if(f($('#dq').value)!=f(DAILY[d%7][1]))return alert('مش هي، جرب تاني');award(15,'day'+d+ME.name).then(top10);alert('صح! +15 نقطة')}
-(async()=>{if(location.hash=='#admin')return admin();const c=sessionStorage.room;if(c&&(await get('rooms/'+c))?.players?.[pid]){code=c;enter()}else home()})();
+app.innerHTML=`<h1>الترتيب</h1><div class="card">${r.map(([n,p],i)=>`${['🥇','🥈','🥉'][i]||i+1} ${esc(n)}: ${p}`).join('<br>')||'لسه مفيش نقط الأسبوع ده'}</div><div class="card"><h3>تحدي اليوم</h3>${DAILY[d%DAILY.length][0]}<input id="dq">${btn('جاوب',`daily(${d})`,!!localStorage['gotday'+d+ME.name])}</div>${btn('رجوع','home()')}`}
+function daily(d){const f=t=>norm(t).replace(/^ال/,'').replace(/ة/g,'ه');if(f($('#dq').value)!=f(DAILY[d%DAILY.length][1]))return alert('مش هي، جرب تاني');award(15,'day'+d+ME.name).then(top10);alert('صح! +15 نقطة')}
+
+let beat,beatAt=Date.now(),phaseSeen='';
+function enter(){localStorage.room=code;watch('rooms/'+code,r=>{if(!r)return;if(!r.players?.[pid])return out();if(r.beat!=beat){beat=r.beat;beatAt=Date.now()}R=r;bar();draw();
+const k=r.phase+r.round+(r.n||0);if(k!=phaseSeen){if(phaseSeen&&r.phase!='lobby'){navigator.vibrate?.(250);beep(587,784)}phaseSeen=k}})}
+function out(){localStorage.removeItem('room');location.href=location.pathname}
+function bar(){if(!R)return;const host=R.host==pid,el=$('#bar');
+const x=(R.phase=='lobby'?btn('🟢 ادعي على واتساب','invite()'):'')+(host?`<details><summary>طرد لاعب</summary>${Object.entries(R.players).filter(([i,p])=>i!=pid&&!p.out).map(([i,p])=>btn('طرد '+esc(p.name),`confirm('متأكد؟')&&kickP('${i}')`)).join('')}</details>`:Date.now()-beatAt>60000?btn('صاحب الغرفة فصل؟ خد القيادة',`up({host:'${pid}'})`):'');
+if(el.dataset.x!=x)el.innerHTML=el.dataset.x=x}
+setInterval(()=>{if(R&&R.host==pid)up({beat:Date.now()});else bar()},15000);
+function invite(){open('https://wa.me/?text='+encodeURIComponent(`تعالى العب معايا! كود الغرفة ${code}\n${location.origin+location.pathname}?room=${code}`))}
+async function kickP(id){const p=R.players[id],playing=R.phase!='lobby'&&R.phase!='end';
+if(playing&&!R.game){await set(`rooms/${code}/players/${id}/out`,true);if(p.char==R.story.killer)await set(`rooms/${code}/phase`,'end'),await up({win:true,result:'القاتل خرج من اللعبة'})}
+else{if(playing&&R.game=='spy'&&R.d.spy==id)await up({phase:'end',res:'الجاسوس خرج من اللعبة'});await set(`rooms/${code}/players/${id}`,null)}}
+async function back(){if(R?.specs?.[pid]&&!R.players[pid]){await set(`rooms/${code}/specs/${pid}`,null);return out()}if(!localStorage.room||!R){location.hash='';return home()}if(!confirm('تخرج من الغرفة؟'))return;
+const next=Object.keys(R.players).find(i=>i!=pid&&!R.players[i].out);if(R.host==pid&&next)await set(`rooms/${code}/host`,next);await kickP(pid);out()}
+
+function enter(){localStorage.room=code;watch('rooms/'+code,r=>{if(!r)return;const spec=!r.players?.[pid];if(spec&&!r.specs?.[pid])return out();if(r.beat!=beat){beat=r.beat;beatAt=Date.now()}R=r;
+if(spec){$('#bar').innerHTML='';if(r.phase=='lobby'&&Object.keys(r.players).length<(r.set?.max||(r.game?8:5))){set(`rooms/${code}/players/${pid}`,{name:ME.name,photo:ME.photo||null});set(`rooms/${code}/specs/${pid}`,null)}drawChat();return watchView()}
+bar();draw();const k=r.phase+r.round+(r.n||0);if(k!=phaseSeen){if(phaseSeen&&r.phase!='lobby'){navigator.vibrate?.(250);beep(587,784)}phaseSeen=k}})}
+function watchView(){const s=R.story,x=`<h2>👀 بتتفرج</h2><div class="card">${esc(s?s.title:G[R.game][0])}</div>${Object.values(R.players).map(p=>`<div class="card">${esc(p.name)}${p.out?' (خرج)':''}</div>`).join('')}${s?s.clues.slice(0,R.round).map(c=>`<div class="card">${esc(c)}</div>`).join(''):''}${R.phase=='end'?`<h2>${esc(R.result||R.res)}</h2>`:''}`;if(x!=lastH)app.innerHTML=lastH=x}
+const baseBar=bar;
+bar=function(){baseBar();if(!R||R.specs?.[pid]&&!R.players[pid])return;const s=R.set||{},el=$('#bar2'),sel=(k,t,o)=>`<label>${t}<select onchange="set('rooms/${code}/set/${k}',+this.value)">${o.map(([v,n])=>`<option value="${v}" ${(s[k]||0)==v?'selected':''}>${n}</option>`).join('')}</select></label>`;
+let x='';if(R.phase=='lobby'&&R.host==pid)x=`<details><summary>⚙️ إعدادات الغرفة</summary>${sel('max','أقصى عدد',[[0,'العادي'],[3,3],[4,4],[5,5]])}${sel('nospec','المشاهدين',[[0,'مسموح'],[1,'ممنوع']])}${R.game=='stop'?sel('time','وقت الأتوبيس',[[0,'من غير وقت'],[60,'دقيقة'],[120,'دقيقتين']]):''}</details>`;
+if(R.phase=='end')x=btn('📤 كارت النتيجة','shareCard()');const n=Object.keys(R.specs||{}).length;if(n)x+=`<p>👀 ${n} بيتفرجوا</p>`;if(el.dataset.x!=x)el.innerHTML=el.dataset.x=x};
+let stopAt=0,stopN;
+setInterval(()=>{if(!R||R.game!='stop'||R.phase!='play'||!R.set?.time){$('#tm').textContent='';return}if(stopN!=code+R.n){stopN=code+R.n;stopAt=Date.now()+R.set.time*1000}const left=Math.ceil((stopAt-Date.now())/1000);$('#tm').textContent=left>0?'⏱ '+left:'';
+if(left<=0){if(!R.players[pid]||R.ans?.[pid])return;submit(CATS.map((c,i)=>draft[i]||'-'))}},1000);
+function summary(){const P=R.players,k=Object.keys(P).find(i=>P[i].char==R.story.killer),V=R.votes||{};
+return `<div class="card"><h3>ملخص الجيم</h3>${Object.entries(V).filter(([a,b])=>P[a]&&P[b]).map(([a,b])=>`${esc(P[a].name)} صوّت على ${esc(P[b].name)}`).join('<br>')}<hr>${Object.keys(P).map(i=>`${esc(P[i].name)}: ${i==k?(R.win?'🫣 مكشوف':'🎭 أشيك كداب'):V[i]==k?'🕵️ المحقق':P[i].out?'😢 المظلوم':'🤷 التايه'}`).join('<br>')}</div>`}
+function shareCard(){const c=document.createElement('canvas');c.width=c.height=600;const g=c.getContext('2d');g.fillStyle='#171c24';g.fillRect(0,0,600,600);g.textAlign='center';g.direction='rtl';
+const t=(s,y,z,col='#eee8da')=>{g.fillStyle=col;g.font=`${z}px Lalezar,sans-serif`;g.fillText(s,300,y,560)};t('ملف القضية',90,60,'#f2c66d');t(R.story?R.story.title:G[R.game][0],180,40);t(R.story?(R.win?'القاتل اتكشف!':'القاتل هرب!'):R.res,280,34,'#ff8a80');t(Object.values(R.players).map(p=>p.name).join(' · '),380,28);t(location.host,500,26);t('صنع بواسطة 𝐄𝐋 𝐙𝐎𝐙 🥀',555,26,'#f2c66d');
+c.toBlob(b=>{const f=new File([b],'result.png',{type:'image/png'});if(navigator.canShare?.({files:[f]}))navigator.share({files:[f]}).catch(()=>{});else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='result.png';a.click()}})}
+const clean=t=>t.split('\n').map(x=>x.replace(/[<>&'"`\\]/g,'').trim()).filter(Boolean);
+async function content(){const e=await get('rank/_extra')||{},f=(id,t)=>`<p>${t} (كل واحد في سطر)</p><textarea id="${id}" rows="5">${esc((e[id]||[]).join('\n'))}</textarea>`;app.innerHTML=`<h2>محتوى الألعاب</h2>${f('places','أماكن الجاسوس')}${f('qs','أسئلة مين قال كده')}${f('daily','ألغاز اليوم: السؤال = الإجابة')}${btn('احفظ','saveContent()')}`}
+async function saveContent(){const v=id=>clean($('#'+id).value);await set('rank/_extra',{places:v('places'),qs:v('qs'),daily:v('daily').filter(x=>x.includes('='))});alert('اتحفظ');location.reload()}
+(async()=>{const e=await get('rank/_extra')||{};PLACES.push(...e.places||[]);QS.push(...e.qs||[]);DAILY.push(...(e.daily||[]).map(x=>x.split('=').map(y=>y.trim())));
+if(ME){const last=await get('rank/w'+(+week().slice(1)-1))||{};ME.cup=Object.entries(last).sort((a,b)=>b[1]-a[1]).slice(0,3).some(x=>x[0]==ME.name);ME.stats=await get(`users/${ME.name}/stats`)||{};localStorage.me=JSON.stringify(ME)}})();
+(async()=>{if(location.hash=='#admin')return admin();const c=localStorage.room,r=c&&ME&&await get('rooms/'+c),id=r&&Object.keys(r.players||{}).find(i=>r.players[i].name==ME.name);if(id){pid=id;code=c;enter()}else home()})();
 </script></body></html>
