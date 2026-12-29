@@ -23,8 +23,10 @@ button{box-shadow:0 4px 0 #6d1a1f}button:active{transform:translateY(3px);box-sh
 #clock{font:48px Lalezar;text-align:center;color:#f2c66d}
 #notes{max-width:608px;margin:0 auto 30px;padding:0 16px}
 #chat{max-width:608px;margin:0 auto 20px;padding:0 16px}#msgs{max-height:220px;overflow:auto;background:#0006;border-radius:6px;padding:0 12px}#msgs p{margin:6px 0;overflow-wrap:anywhere}
+.tabs{display:flex;gap:6px}.av{width:28px;height:28px;border-radius:50%;vertical-align:middle;float:none}.m{margin:8px 0;overflow-wrap:anywhere}.m a{cursor:pointer;color:#f2c66d;font-size:13px}.m small{display:block;opacity:.7;border-inline-start:3px solid #f2c66d;padding-inline-start:6px}.men{background:#f2c66d33}#at button{width:auto;margin:2px}.wa{display:block;text-align:center;background:#1fa855;color:#fff;padding:12px;border-radius:30px;text-decoration:none}
+.card{animation:in .5s ease both}@keyframes in{from{opacity:0;translate:0 24px}}h1{animation:glow 2s infinite alternate}@keyframes glow{to{text-shadow:0 0 45px #ffb347}}.fall{position:fixed;top:-40px;font-size:30px;animation:fall 3s linear forwards;pointer-events:none}@keyframes fall{to{top:105vh;rotate:360deg}}
 </style></head><body><button onclick="toggleVoice(this)" style="width:auto;display:block;margin:8px auto">🔊 شغّل الراوي</button><main id="app"></main><details id="notes" hidden><summary>🗒️ دفتر ملاحظاتي</summary><textarea rows="5" placeholder="مين بيكدب؟"></textarea></details>
-<section id="chat" hidden><h3>💬 شات الغرفة</h3><div id="msgs"></div><input id="msg" maxlength="200" placeholder="اكتب واضغط Enter" onkeydown="if(event.key=='Enter')send()"><button onclick="send()">ابعت</button></section>
+<section id="chat" hidden><h3>💬 شات الغرفة</h3><div id="msgs"></div><input id="msg" maxlength="200" placeholder="اكتب واضغط Enter" onkeydown="if(event.key=='Enter')send()"><div id="rp"></div><div id="at"></div><button onclick="send()">ابعت</button><button id="mic" onclick="rec()">🎤 سجل فويس</button><button onclick="$('#stk').hidden=!$('#stk').hidden;stickers()">🧩 استيكرات</button><div id="stk" hidden></div></section>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
@@ -80,7 +82,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const pid=sessionStorage.pid||(sessionStorage.pid=Math.random().toString(36).slice(2,9));
 let code,R,stories={...BUILTIN};
 const btn=(t,f,off)=>`<button ${off?'disabled':''} onclick="${f}">${t}</button>`;
-const pic=i=>/^https?:/.test(i)?`<img src="${esc(i)}" alt="">`:esc(i);
+const pic=i=>/^(https?:|data:image)/.test(i)?`<img src="${esc(i)}" alt="">`:esc(i);
 const card=(c,sec)=>`<div class="card"><h3>${pic(c.img)} ${esc(c.name)}</h3><b>تقدر تقول:</b> ${esc(c.pub)}${sec?`<div class="secret">الجزء الخاص: ${esc(sec)}</div>`:''}</div>`;
 
 async function home(){
@@ -89,12 +91,12 @@ async function home(){
  <h2>افتح غرفة</h2><select id="st">${Object.entries(stories).map(([k,s])=>`<option value="${esc(k)}">${esc(s.title)}: ${esc(s.desc)}</option>`).join('')}</select>${btn('اعمل غرفة','create()')}
  <h2>ادخل غرفة</h2><input id="cd" placeholder="كود الغرفة" value="${esc(new URLSearchParams(location.search).get('room')||'')}">${btn('ادخل','join()')}
  <p><a style="color:#eee8da" href="#admin" onclick="admin()">لوحة الأدمن</a></p>`}
-const myName=()=>$('#nm').value.trim()||(alert('اكتب اسمك الأول'),0);
+const myName=()=>ME.name;
 async function create(){const n=myName();if(!n)return;code=Math.random().toString(36).slice(2,7).toUpperCase();
- await set('rooms/'+code,{host:pid,story:stories[$('#st').value],phase:'lobby',round:0,players:{[pid]:{name:n}}});enter()}
+ await set('rooms/'+code,{host:pid,story:stories[$('#st').value],phase:'lobby',round:0,players:{[pid]:{name:n,photo:ME.photo||null}}});enter()}
 async function join(){const n=myName();if(!n)return;code=$('#cd').value.trim().toUpperCase();
  const r=/^[A-Z0-9]{5}$/.test(code)&&await get('rooms/'+code);if(!r)return alert('الكود مش موجود');
- if(!r.players[pid]){if(r.phase!='lobby'||Object.keys(r.players).length>=5)return alert('الغرفة مقفولة أو كاملة');await set(`rooms/${code}/players/${pid}`,{name:n})}enter()}
+ if(!r.players[pid]){if(r.phase!='lobby'||Object.keys(r.players).length>=5)return alert('الغرفة مقفولة أو كاملة');await set(`rooms/${code}/players/${pid}`,{name:n,photo:ME.photo||null})}enter()}
 function enter(){sessionStorage.room=code;watch('rooms/'+code,r=>{if(r){R=r;draw()}})}
 
 const up=o=>Object.entries(o).forEach(([k,v])=>set(`rooms/${code}/${k}`,v));
@@ -102,7 +104,7 @@ const mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 function start(){const ids=mix(Object.keys(R.players)),k=R.story.killer;
  const chars=mix([0,1,2,3,4].filter(i=>i!=k)).slice(0,ids.length-1).concat(k),order=mix(chars);
  ids.forEach((id,i)=>set(`rooms/${code}/players/${id}/char`,order[i]));up({phase:'intro'})}
-const talk=()=>up({votes:null,tie:null,result:null,round:R.round+1,phase:'talk',end:Date.now()+180000});
+const talk=()=>up({votes:null,tie:null,result:null,round:R.round+1,phase:'talk',done:null});
 const vote=id=>set(`rooms/${code}/votes/${pid}`,id);
 function tally(){const n={};Object.values(R.votes||{}).forEach(v=>n[v]=(n[v]||0)+1);
  const max=Math.max(...Object.values(n)),top=Object.keys(n).filter(i=>n[i]==max);
@@ -117,18 +119,18 @@ function draw(){drawChat();narrate();const s=R.story,P=R.players,me=P[pid],host=
  if(R.phase=='lobby'){h+=`<p>الكود: <b>${code}</b><br></p>${btn('انسخ رابط الدعوة',"navigator.clipboard.writeText(location.href.split(/[?#]/)[0]+'?room='+code)")}${ids.map(i=>`<div class="card">${esc(P[i].name)}</div>`).join('')}${hb('ابدأ اللعبة (من 3 لـ 5)','start()',ids.length<3)}`}
  else{ if(me.char==null)return;
   const mine=s.chars[me.char],isK=me.char==s.killer,taken=ids.map(i=>P[i].char);
-  h+=`<div class="card"><b>الضحية: ${esc(s.victim)}</b><br>${esc(s.crime)}</div><h3>شخصيتك (ماتوريهاش لحد)</h3>${btn(shown?'خبّي الجزء الخاص':'اكشف الجزء الخاص','shown=!shown;draw()')}${card(mine,shown?(isK?'إنت القاتل. ':'إنت بريء. ')+mine.sec:'')}
-  <h3>اللاعبين</h3>${ids.map(i=>card({...s.chars[P[i].char],name:P[i].name+' في دور '+s.chars[P[i].char].name})).join('')}
+  h+=`<div class="card"><b>الضحية: ${esc(s.victim)}</b><br>${esc(s.crime)}</div><h3>شخصيتك (ماتوريهاش لحد)</h3>${btn(shown?'خبّي الجزء الخاص':'اكشف الجزء الخاص','shown=!shown;draw()')}${card(mine,shown?isK?'إنت القاتل. اللي عملته: '+(s.reveal||[]).join(' '):'إنت بريء. بس خلي بالك: '+mine.sec:'')}
+  <h3>اللاعبين</h3>${ids.map(i=>card({...s.chars[P[i].char],img:P[i].photo||s.chars[P[i].char].img,name:P[i].name+' في دور '+s.chars[P[i].char].name})).join('')}
   <h3>شخصيات مكشوفة (أبرياء)</h3>${s.chars.map((c,i)=>taken.includes(i)?'':card(c,c.sec)).join('')||'<p>مفيش</p>'}`;
   if(R.round)h+=`<h3>الأدلة</h3>${s.clues.slice(0,R.round).map((c,i)=>`<div class="card">دليل ${i+1}: ${esc(c)}</div>`).join('')}`;
   if(R.phase=='intro')h+=hb('ابدأ الجولة الأولى','talk()');
-  if(R.phase=='talk')h+=`<p>الجولة ${R.round} من 4: اتناقشوا واتهموا بعض.</p><div id="clock"></div>${hb('افتح التصويت',"up({phase:'vote'})")}`;
+  if(R.phase=='talk')h+=`<p>الجولة ${R.round} من 4: اتناقشوا واتهموا بعض.</p>${btn((R.done||{})[pid]?'✔ خلصت':'خلصت كلامي',"set(`rooms/${code}/done/${pid}`,true)")}<p>خلص ${Object.keys(R.done||{}).length} من ${ids.length}</p>${host?btn('افتح التصويت',"up({phase:'vote'})",Object.keys(R.done||{}).length<ids.length):''}`;
   if(R.phase=='vote'){h+=`<h3>${R.round<4?'بتشك في مين؟':R.tie?'تعادل! إعادة أخيرة':'التصويت الحاسم: مين القاتل؟'}</h3>`+
    (R.tie||ids).filter(i=>i!=pid).map(i=>btn(esc(P[i].name)+(V[pid]==i?' ✔':''),`vote('${i}')`)).join('')+
    `<p>صوّت ${Object.keys(V).length} من ${ids.length}</p>`+(host?btn('اعرض النتيجة','tally()',Object.keys(V).length<ids.length):'')}
   if(R.phase=='res')h+=`<div class="card">أصوات الاشتباه: ${esc(R.result)}</div>${hb('الجولة اللي بعدها','talk()')}`;
   if(R.phase=='end')h+=`<h1>${R.win?'القاتل اتكشف!':'القاتل هرب!'}</h1><div class="card">القاتل: ${esc(s.chars[s.killer].name)} (${esc(P[ids.find(i=>P[i].char==s.killer)].name)})<br>${esc(R.result)}</div><h3>إزاي حصلت الجريمة؟</h3>${(s.reveal||s.clues).slice(0,step).map((t,i)=>`<div class="card reveal">${i+1}. ${esc(t)}</div>`).join('')}${step<(s.reveal||s.clues).length?btn('🎬 المشهد اللي بعده','next()'):''}${btn('الرئيسية','sessionStorage.removeItem("room");location.reload()')}`}
- app.innerHTML=h;const nt=$('#notes');nt.hidden=R.phase=='lobby';const ta=nt.querySelector('textarea'),key='note'+code+pid;if(document.activeElement!=ta)ta.value=localStorage.getItem(key)||'';ta.oninput=()=>localStorage.setItem(key,ta.value)}
+ if(h!=lastH){app.innerHTML=lastH=h;fx()}const nt=$('#notes');nt.hidden=R.phase=='lobby';const ta=nt.querySelector('textarea'),key='note'+code+pid;if(document.activeElement!=ta)ta.value=localStorage.getItem(key)||'';ta.oninput=()=>localStorage.setItem(key,ta.value)}
 let shown=false,step=0,voice=false,said='',audio;
 function say(t){if(!voice||!window.speechSynthesis)return;t.split(/[.،]/).filter(x=>x.trim()).forEach(x=>{const u=new SpeechSynthesisUtterance(x);u.lang='ar-EG';u.rate=.9;speechSynthesis.speak(u)})}
 function narrate(){const s=R.story,key=R.phase+R.round;if(!voice||key==said)return;said=key;speechSynthesis?.cancel();if(R.phase=='intro')say(s.desc+'. '+s.victim+'. '+s.crime);if(R.phase=='talk')say('الدليل رقم '+R.round+'. '+s.clues[R.round-1]);if(R.phase=='end')say(R.win?'القاتل اتكشف':'القاتل هرب')}
@@ -151,5 +153,48 @@ async function save(){const v=id=>$('#'+id).value.trim();
  await set('stories/s'+Date.now(),{title:v('title'),desc:v('desc'),victim:v('victim'),crime:v('crime'),killer:+v('killer'),chars:[0,1,2,3,4].map(i=>C(v('i'+i),v('n'+i),v('p'+i),v('s'+i))),clues:[0,1,2,3].map(i=>v('c'+i)),reveal:v('reveal').split('\n')});
  alert('القصة اتحفظت');location.hash='';home()}
 
+
+let lastH='',ME=JSON.parse(localStorage.me||'null'),replyTo=null,ac,seen=new Set(),first=true,lastPhase='',mr;
+function beep(...f){ac=ac||new AudioContext();ac.resume();f.forEach((x,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.12;o.frequency.value=x;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.2);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.2)})}
+document.addEventListener('click',e=>{if(e.target.tagName=='BUTTON')beep(330)});
+function fx(){const k=R.phase+R.round;if(k==lastPhase)return;lastPhase=k;if(R.phase=='talk')beep(196,185,147);if(R.phase=='vote')beep(440,440);if(R.phase=='end'){R.win?beep(523,659,784,1046):beep(300,250,200,120);for(let i=0;i<40;i++){const e=document.createElement('i');e.className='fall';e.textContent=R.win?'🎉':'🔪';e.style.cssText=`left:${Math.random()*95}%;animation-delay:${Math.random()}s`;document.body.append(e);setTimeout(()=>e.remove(),4000)}}}
+const shrink=(file,max,type)=>new Promise(res=>{const i=new Image();i.onload=()=>{const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);res(c.toDataURL(type,.8))};i.src=URL.createObjectURL(file)});
+function post(m){set(`rooms/${code}/chat/${Date.now()}_${pid}`,{n:ME.name,p:ME.photo||null,r:replyTo,...m});replyTo=null;$('#rp').textContent=''}
+function send(){const i=$('#msg'),t=i.value.trim();if(t)post({t});i.value='';$('#at').innerHTML=''}
+function reply(id){const m=R.chat[id];replyTo=m.n+': '+(m.t||(m.a?'🎤 فويس':'🧩 استيكر')).slice(0,40);$('#rp').textContent='↩ '+replyTo;$('#msg').focus()}
+document.addEventListener('input',e=>{if(e.target.id!='msg')return;const q=e.target.value.match(/@([^@]*)$/);$('#at').innerHTML=q?Object.values(R.players).filter(x=>x.name.startsWith(q[1])).map(x=>`<button data-at="${esc(x.name)}">@${esc(x.name)}</button>`).join(''):''});
+document.addEventListener('click',e=>{const n=e.target.dataset.at;if(!n)return;const i=$('#msg');i.value=i.value.replace(/@[^@]*$/,'@'+n+' ');$('#at').innerHTML='';i.focus()});
+function drawChat(){$('#chat').hidden=false;const m=$('#msgs');Object.entries(R.chat||{}).sort().forEach(([id,v])=>{if(seen.has(id))return;seen.add(id);const men=(v.t||'').includes('@'+ME.name);
+m.insertAdjacentHTML('beforeend',`<div class="m${men?' men':''}">${v.p?`<img class="av" src="${esc(v.p)}">`:'👤'} <b>${esc(v.n)}</b> <a onclick="reply('${id}')">↩ رد</a>${v.r?`<small>${esc(v.r)}</small>`:''}<div>${v.t?esc(v.t):v.a?`<audio controls src="${esc(v.a)}"></audio>`:`<img width="110" src="${esc(v.s)}">`}</div></div>`);m.scrollTop=m.scrollHeight;if(!first&&v.n!=ME.name)men?beep(880,1175,880):beep(700,900)});first=false}
+async function rec(){if(mr?.state=='recording')return mr.stop();try{const s=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];mr=new MediaRecorder(s);mr.ondataavailable=e=>parts.push(e.data);mr.onstop=()=>{s.getTracks().forEach(t=>t.stop());$('#mic').textContent='🎤 سجل فويس';const f=new FileReader();f.onload=()=>post({a:f.result});f.readAsDataURL(new Blob(parts,{type:mr.mimeType}))};mr.start();const cur=mr;setTimeout(()=>cur.state=='recording'&&cur.stop(),30000);$('#mic').textContent='⏹ وقف وابعت'}catch(e){alert('اسمح للمايك الأول')}}
+const mine=()=>JSON.parse(localStorage.stk||'[]');
+function stickers(){$('#stk').innerHTML=mine().map((s,i)=>`<img width="60" src="${s}" onclick="post({s:mine()[${i}]})">`).join('')+'<p>➕ اعمل استيكر من صورة: <input type="file" accept="image/*" onchange="addSticker(this.files[0])"></p>'}
+async function addSticker(f){if(!f)return;localStorage.stk=JSON.stringify([await shrink(f,128,'image/png'),...mine()].slice(0,12));stickers()}
+async function hash(t){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function login(){const n=$('#un').value.trim(),w=$('#pw').value;if(!/^[^.#$\[\]\/@]{2,20}$/.test(n)||w.length<4)return alert('اسم من حرفين على الأقل من غير رموز، وباسورد 4 على الأقل');const u=await get('users/'+n),x=await hash(n+':'+w);if(u&&u.hash!=x)return alert('الباسورد غلط أو الاسم متاخد');if(!u)await set('users/'+n,{hash:x});ME={name:n,photo:u?.photo||null};localStorage.me=JSON.stringify(ME);home()}
+async function setPhoto(f){if(!f)return;ME.photo=await shrink(f,96,'image/jpeg');localStorage.me=JSON.stringify(ME);await set(`users/${ME.name}/photo`,ME.photo);home('me')}
+async function home(tab='games'){if(!ME){app.innerHTML=`<h1>ملف القضية</h1><div class="card"><input id="un" placeholder="اسمك" maxlength="20"><input id="pw" type="password" placeholder="الباسورد">${btn('دخول / حساب جديد','login()')}</div>`;return}
+Object.assign(stories,await get('stories')||{});const q=new URLSearchParams(location.search).get('room')||'';
+const body={games:`<input id="cd" placeholder="كود الغرفة" value="${esc(q)}">${btn('ادخل الغرفة','join()')}${Object.entries(stories).map(([k,s])=>`<div class="card"><h3>${esc(s.title)}${s.multi?' 🔥 صعب':''}</h3>${esc(s.desc)}${btn('العب','create("'+esc(k)+'")')}</div>`).join('')}`,
+me:`<div class="card">${ME.photo?pic(ME.photo):'👤'}<h3>${esc(ME.name)}</h3><p>غيّر صورتك:</p><input type="file" accept="image/*" onchange="setPhoto(this.files[0])">${btn('خروج','localStorage.removeItem("me");ME=null;home()')}</div>`,
+help:`<div class="card"><h3>إزاي تلعب</h3>1. واحد يعمل غرفة ويبعت الكود، من 3 لـ 5 لاعبين.<br>2. كل واحد ياخد شخصية، وواحد فيهم القاتل. اقرا جزءك الخاص لوحدك.<br>3. كل جولة بيظهر دليل. اتناقشوا، وكل واحد يدوس «خلصت كلامي».<br>4. أول 3 جولات تصويت اشتباه، والرابعة حاسمة.<br>5. اتعادلتوا مرتين؟ القاتل يكسب.</div>`}[tab];
+app.innerHTML=`<h1>ملف القضية</h1><div class="tabs">${btn('🎮 الأجيام',"home('games')")}${btn('👤 صفحتي',"home('me')")}${btn('📖 الدليل',"home('help')")}</div>${body}<p><a class="wa" href="https://wa.me/201097067021" target="_blank">🟢 واتساب: اقترح جيم 01097067021</a></p><p><a style="color:#eee8da" href="#admin" onclick="admin()">لوحة الأدمن</a></p>`}
+async function create(k){code=Math.random().toString(36).slice(2,7).toUpperCase();await set('rooms/'+code,{host:pid,story:stories[k],phase:'lobby',round:0,players:{[pid]:{name:ME.name,photo:ME.photo||null}}});enter()}
+function start(){const ids=mix(Object.keys(R.players)),m=R.story.multi,k=m?Math.floor(Math.random()*5):R.story.killer;
+if(m){set(`rooms/${code}/story/killer`,k);set(`rooms/${code}/story/clues`,m[k].clues);set(`rooms/${code}/story/reveal`,[m[k].how])}
+const order=mix(mix([0,1,2,3,4].filter(i=>i!=k)).slice(0,ids.length-1).concat(k));ids.forEach((id,i)=>set(`rooms/${code}/players/${id}/char`,order[i]));up({phase:'intro'})}
+const K=(how,...clues)=>({how,clues});
+BUILTIN.clocks={title:"الساعة ١٠:١٠",desc:"كل ساعات القصر واقفة، وصاحبها ميت",victim:"د. نبيل، جامع ساعات قديمة",crime:"اتوجد ميت على مكتبه، وكل الساعات واقفة على ١٠:١٠.",killer:0,chars:[
+C("💊","ليلى","بنت أخته، صيدلانية. تقدر تقول إنك جبتي له دواه ومشيتي.","طلبتي منه سلفة كبيرة ورفض."),
+C("🕰️","آدم","الساعاتي. تقدر تقول إنك كنت بتصلح ساعة في الجنينة.","بعت له ساعة مقلدة بتمن أصلية."),
+C("🗂️","سارة","السكرتيرة. تقدر تقول إنك خلصتي شغلك ٩.","قريتي الوصية من وراه واسمك مش فيها."),
+C("⚖️","مروان","المحامي. تقدر تقول إنك سبت له ورق يمضيه.","بتتصرف في أملاكه بتوكيل قديم."),
+C("🌿","عم جابر","الجنايني. تقدر تقول إنك كنت بترش الزرع.","كان هيطردك، وانت حلفت ماتمشيش.")],
+multi:[
+K("دوبت منوم في قهوته، ولما نام كتمت نفسه بالمخدة.","فنجان القهوة من غير سكر، زي ما بيحبها بالظبط.","مفيش أي أثر مقاومة.","المخدة مقلوبة ومكانها اتغير.","في شريط منوم من غير روشتة ناقص حبايتين."),
+K("ضربته ببندول الساعة الكبيرة، ووقفت الساعات عشان تلخبط الوقت.","ساعة إيده لسه شغالة ومعادها مختلف عن ساعات القصر.","اللي وقف الساعات ماكسرش ولا واحدة، وعارف مكان كل مفتاح.","الساعة الكبيرة صوتها اتغير، كأن حتة فيها اترجعت غلط.","على البندول أثر زيت تشحيم متمسح بسرعة."),
+K("بدلتي حبوب القلب بحبوب شبهها من غير مادة فعالة، واستنيتي.","الوفاة أزمة قلبية رغم إنه منتظم على العلاج.","علبة الدوا جديدة، بس الحبوب لونها أفتح سنة.","جدول مواعيده اتمسح منه ميعاد الدكتور.","اللي بيطلب له الدوا كل شهر شخص واحد من مكتبه."),
+K("حطيت سم على أطراف الورق، وهو بيبل صباعه بلسانه وهو بيقلب.","لسانه وطرف صباعه عليهم نفس اللون الغريب.","ماأكلش ولا شرب حاجة من ٨ بالليل.","آخر حاجة لمسها رزمة ورق جديدة.","في العربية اللي ركنت برا جوانتي رفيع في ظرف ورق."),
+K("دخلت مبيد مركز من فتحة الشباك وهو قافل على نفسه.","أصيص الزرع اللي تحت شباك المكتب دبل فجأة.","قطة البيت تعبانة ومابتقربش من المكتب.","الشباك مقفول، بس فتحة التهوية متحركة.","خرطوم الرش أقصر من امبارح بحتة.")]};
 (async()=>{if(location.hash=='#admin')return admin();const c=sessionStorage.room;if(c&&(await get('rooms/'+c))?.players?.[pid]){code=c;enter()}else home()})();
 </script></body></html>
