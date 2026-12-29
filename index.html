@@ -113,22 +113,21 @@ function tally(){const n={};Object.values(R.votes||{}).forEach(v=>n[v]=(n[v]||0)
  if(top.length>1&&!R.tie)return up({tie:top,votes:null});
  up({phase:'end',result:text,win:top.length==1&&R.players[top[0]].char==R.story.killer})}
 
-function draw(){drawChat();narrate();const s=R.story,P=R.players,me=P[pid],host=R.host==pid,ids=Object.keys(P),V=R.votes||{};
+function draw(){auto();const alive=Object.keys(R.players).filter(i=>!R.players[i].out);drawChat();narrate();const s=R.story,P=R.players,me=P[pid],host=R.host==pid,ids=Object.keys(P),V=R.votes||{};
  const hb=(t,f,off)=>host?btn(t,f,off):'<p>مستنيين صاحب الغرفة…</p>';
  let h=`<h2>${esc(s.title)}</h2>`;
  if(R.phase=='lobby'){h+=`<p>الكود: <b>${code}</b><br></p>${btn('انسخ رابط الدعوة',"navigator.clipboard.writeText(location.href.split(/[?#]/)[0]+'?room='+code)")}${ids.map(i=>`<div class="card">${esc(P[i].name)}</div>`).join('')}${hb('ابدأ اللعبة (من 3 لـ 5)','start()',ids.length<3)}`}
  else{ if(me.char==null)return;
   const mine=s.chars[me.char],isK=me.char==s.killer,taken=ids.map(i=>P[i].char);
   h+=`<div class="card"><b>الضحية: ${esc(s.victim)}</b><br>${esc(s.crime)}</div><h3>شخصيتك (ماتوريهاش لحد)</h3>${btn(shown?'خبّي الجزء الخاص':'اكشف الجزء الخاص','shown=!shown;draw()')}${card(mine,shown?isK?'إنت القاتل. اللي عملته: '+(s.reveal||[]).join(' '):'إنت بريء. بس خلي بالك: '+mine.sec:'')}
-  <h3>اللاعبين</h3>${ids.map(i=>card({...s.chars[P[i].char],img:P[i].photo||s.chars[P[i].char].img,name:P[i].name+' في دور '+s.chars[P[i].char].name})).join('')}
+  <h3>اللاعبين</h3>${ids.map(i=>card({...s.chars[P[i].char],img:P[i].photo||s.chars[P[i].char].img,name:P[i].name+(P[i].out?' (خرج)':'')+' في دور '+s.chars[P[i].char].name})).join('')}
   <h3>شخصيات مكشوفة (أبرياء)</h3>${s.chars.map((c,i)=>taken.includes(i)?'':card(c,c.sec)).join('')||'<p>مفيش</p>'}`;
   if(R.round)h+=`<h3>الأدلة</h3>${s.clues.slice(0,R.round).map((c,i)=>`<div class="card">دليل ${i+1}: ${esc(c)}</div>`).join('')}`;
   if(R.phase=='intro')h+=hb('ابدأ الجولة الأولى','talk()');
-  if(R.phase=='talk')h+=`<p>الجولة ${R.round} من 4: اتناقشوا واتهموا بعض.</p>${btn((R.done||{})[pid]?'✔ خلصت':'خلصت كلامي',"set(`rooms/${code}/done/${pid}`,true)")}<p>خلص ${Object.keys(R.done||{}).length} من ${ids.length}</p>${host?btn('افتح التصويت',"up({phase:'vote'})",Object.keys(R.done||{}).length<ids.length):''}`;
-  if(R.phase=='vote'){h+=`<h3>${R.round<4?'بتشك في مين؟':R.tie?'تعادل! إعادة أخيرة':'التصويت الحاسم: مين القاتل؟'}</h3>`+
-   (R.tie||ids).filter(i=>i!=pid).map(i=>btn(esc(P[i].name)+(V[pid]==i?' ✔':''),`vote('${i}')`)).join('')+
-   `<p>صوّت ${Object.keys(V).length} من ${ids.length}</p>`+(host?btn('اعرض النتيجة','tally()',Object.keys(V).length<ids.length):'')}
-  if(R.phase=='res')h+=`<div class="card">أصوات الاشتباه: ${esc(R.result)}</div>${hb('الجولة اللي بعدها','talk()')}`;
+  if(R.phase=='talk')h+=`<p>الجولة ${R.round} من 4: اتناقشوا واتهموا بعض.</p>${me.out?'<p>إنت خرجت، تقدر تتابع وتتكلم في الشات.</p>':btn((R.done||{})[pid]?'✔ خلصت':'خلصت كلامي',"set(`rooms/${code}/done/${pid}`,true)")}<p>خلص ${Object.keys(R.done||{}).length} من ${alive.length}</p>`;
+  if(R.phase=='vote'){h+=`<h3>${R.tie?'تعادل! صوّتوا تاني':'مين القاتل؟'}</h3>`+
+   (me.out?'<p>إنت خرجت، مالكش صوت.</p>':(R.tie||alive).filter(i=>i!=pid).map(i=>btn(esc(P[i].name)+(V[pid]==i?' ✔':''),`vote('${i}')`)).join(''))+`<p>صوّت ${Object.keys(V).length} من ${alive.length}</p>`}
+  if(R.phase=='res')h+=`<div class="card">${esc(R.result)}</div>${me.out?'':btn('الجولة اللي بعدها','talk()')}`;
   if(R.phase=='end')h+=`<h1>${R.win?'القاتل اتكشف!':'القاتل هرب!'}</h1><div class="card">القاتل: ${esc(s.chars[s.killer].name)} (${esc(P[ids.find(i=>P[i].char==s.killer)].name)})<br>${esc(R.result)}</div><h3>إزاي حصلت الجريمة؟</h3>${(s.reveal||s.clues).slice(0,step).map((t,i)=>`<div class="card reveal">${i+1}. ${esc(t)}</div>`).join('')}${step<(s.reveal||s.clues).length?btn('🎬 المشهد اللي بعده','next()'):''}${btn('الرئيسية','sessionStorage.removeItem("room");location.reload()')}`}
  if(h!=lastH){app.innerHTML=lastH=h;fx()}const nt=$('#notes');nt.hidden=R.phase=='lobby';const ta=nt.querySelector('textarea'),key='note'+code+pid;if(document.activeElement!=ta)ta.value=localStorage.getItem(key)||'';ta.oninput=()=>localStorage.setItem(key,ta.value)}
 let shown=false,step=0,voice=false,said='',audio;
@@ -175,9 +174,9 @@ async function login(){const n=$('#un').value.trim(),w=$('#pw').value;if(!/^[^.#
 async function setPhoto(f){if(!f)return;ME.photo=await shrink(f,96,'image/jpeg');localStorage.me=JSON.stringify(ME);await set(`users/${ME.name}/photo`,ME.photo);home('me')}
 async function home(tab='games'){if(!ME){app.innerHTML=`<h1>ملف القضية</h1><div class="card"><input id="un" placeholder="اسمك" maxlength="20"><input id="pw" type="password" placeholder="الباسورد">${btn('دخول / حساب جديد','login()')}</div>`;return}
 Object.assign(stories,await get('stories')||{});const q=new URLSearchParams(location.search).get('room')||'';
-const body={games:`<input id="cd" placeholder="كود الغرفة" value="${esc(q)}">${btn('ادخل الغرفة','join()')}${Object.entries(stories).map(([k,s])=>`<div class="card"><h3>${esc(s.title)}${s.multi?' 🔥 صعب':''}</h3>${esc(s.desc)}${btn('العب','create("'+esc(k)+'")')}</div>`).join('')}`,
+const body={games:`<input id="cd" placeholder="كود الغرفة" value="${esc(q)}">${btn('ادخل الغرفة','join()')}${Object.entries(stories).map(([k,s])=>`<div class="card"><h3>${esc(s.title)}${s.hard?' 🔥 صعب':''}</h3>${esc(s.desc)}${btn('العب','create("'+esc(k)+'")')}</div>`).join('')}`,
 me:`<div class="card">${ME.photo?pic(ME.photo):'👤'}<h3>${esc(ME.name)}</h3><p>غيّر صورتك:</p><input type="file" accept="image/*" onchange="setPhoto(this.files[0])">${btn('خروج','localStorage.removeItem("me");ME=null;home()')}</div>`,
-help:`<div class="card"><h3>إزاي تلعب</h3>1. واحد يعمل غرفة ويبعت الكود، من 3 لـ 5 لاعبين.<br>2. كل واحد ياخد شخصية، وواحد فيهم القاتل. اقرا جزءك الخاص لوحدك.<br>3. كل جولة بيظهر دليل. اتناقشوا، وكل واحد يدوس «خلصت كلامي».<br>4. أول 3 جولات تصويت اشتباه، والرابعة حاسمة.<br>5. اتعادلتوا مرتين؟ القاتل يكسب.</div>`}[tab];
+help:`<div class="card"><h3>إزاي تلعب</h3>1. واحد يعمل غرفة ويبعت الكود، من 3 لـ 5 لاعبين.<br>2. كل واحد ياخد شخصية، وواحد فيهم القاتل. اقرا جزءك الخاص لوحدك.<br>3. كل جولة بيظهر دليل. اتناقشوا ودوسوا «خلصت كلامي»، والتصويت بيفتح لوحده.<br>4. لو طلعتوا القاتل تكسبوا فورًا. لو بريء، يخرج من التصويت بس يفضل في الشات.<br>5. لو فضل اتنين بس، القاتل يكسب.<br>6. التعادل بيتعاد مرة، ولو اتكرر محدش يخرج.</div>`}[tab];
 app.innerHTML=`<h1>ملف القضية</h1><div class="tabs">${btn('🎮 الأجيام',"home('games')")}${btn('👤 صفحتي',"home('me')")}${btn('📖 الدليل',"home('help')")}</div>${body}<p><a class="wa" href="https://wa.me/201097067021" target="_blank">🟢 واتساب: اقترح جيم 01097067021</a></p><p><a style="color:#eee8da" href="#admin" onclick="admin()">لوحة الأدمن</a></p>`}
 async function create(k){code=Math.random().toString(36).slice(2,7).toUpperCase();await set('rooms/'+code,{host:pid,story:stories[k],phase:'lobby',round:0,players:{[pid]:{name:ME.name,photo:ME.photo||null}}});enter()}
 function start(){const ids=mix(Object.keys(R.players)),m=R.story.multi,k=m?Math.floor(Math.random()*5):R.story.killer;
@@ -196,5 +195,25 @@ K("ضربته ببندول الساعة الكبيرة، ووقفت الساعا
 K("بدلتي حبوب القلب بحبوب شبهها من غير مادة فعالة، واستنيتي.","الوفاة أزمة قلبية رغم إنه منتظم على العلاج.","علبة الدوا جديدة، بس الحبوب لونها أفتح سنة.","جدول مواعيده اتمسح منه ميعاد الدكتور.","اللي بيطلب له الدوا كل شهر شخص واحد من مكتبه."),
 K("حطيت سم على أطراف الورق، وهو بيبل صباعه بلسانه وهو بيقلب.","لسانه وطرف صباعه عليهم نفس اللون الغريب.","ماأكلش ولا شرب حاجة من ٨ بالليل.","آخر حاجة لمسها رزمة ورق جديدة.","في العربية اللي ركنت برا جوانتي رفيع في ظرف ورق."),
 K("دخلت مبيد مركز من فتحة الشباك وهو قافل على نفسه.","أصيص الزرع اللي تحت شباك المكتب دبل فجأة.","قطة البيت تعبانة ومابتقربش من المكتب.","الشباك مقفول، بس فتحة التهوية متحركة.","خرطوم الرش أقصر من امبارح بحتة.")]};
+{const c=BUILTIN.clocks;c.hard=true;c.killer=3;c.clues=c.multi[3].clues;c.reveal=[c.multi[3].how];delete c.multi}
+let lock='';
+function auto(){if(R.host!=pid)return;const a=Object.keys(R.players).filter(i=>!R.players[i].out),key=code+R.phase+R.round+(R.tie||'');if(lock==key)return;
+const all=o=>a.every(i=>(o||{})[i]);
+if(R.phase=='talk'&&all(R.done)){lock=key;setTimeout(()=>up({phase:'vote'}))}
+if(R.phase=='vote'&&all(R.votes)){lock=key;setTimeout(tally)}}
+function tally(){const P=R.players,n={};Object.values(R.votes).forEach(v=>n[v]=(n[v]||0)+1);
+const max=Math.max(...Object.values(n)),top=Object.keys(n).filter(i=>n[i]==max),text=Object.entries(n).map(([i,c])=>`${P[i].name}: ${c}`).join('، ');
+if(top.length>1&&!R.tie)return up({tie:top,votes:null});
+const out=top.length==1?top[0]:null,end=win=>up({phase:'end',win,result:text});
+if(out&&P[out].char==R.story.killer)return end(true);
+if(out)set(`rooms/${code}/players/${out}/out`,true);
+const left=Object.keys(P).filter(i=>!P[i].out&&i!=out).length;
+if(left<=2||R.round>=4)return end(false);
+up({phase:'res',result:(out?P[out].name+' طلع بريء وخرج. ':'تعادل، محدش خرج. ')+text})}
+async function start(){const ids=mix(Object.keys(R.players)),k=R.story.killer;
+const was=await Promise.all(ids.map(i=>get(`users/${R.players[i].name}/wasKiller`)));
+const fresh=ids.filter((_,x)=>!was[x]),kp=(fresh.length?fresh:ids)[0];
+const rest=mix([0,1,2,3,4].filter(i=>i!=k));
+ids.forEach(id=>{set(`rooms/${code}/players/${id}/char`,id==kp?k:rest.pop());set(`users/${R.players[id].name}/wasKiller`,id==kp)});up({phase:'intro'})}
 (async()=>{if(location.hash=='#admin')return admin();const c=sessionStorage.room;if(c&&(await get('rooms/'+c))?.players?.[pid]){code=c;enter()}else home()})();
 </script></body></html>
