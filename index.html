@@ -156,7 +156,7 @@ function admin(){if(sessionStorage.adm!=ADMIN_PASS){if(prompt('باسورد ال
  app.innerHTML=`<h1>قصة جديدة</h1>${f('title','اسم الجيم')+f('desc','وصف قصير')+f('victim','الضحية')+f('crime','تفاصيل الحادثة')}
  ${[0,1,2,3,4].map(i=>`<h3>شخصية ${i+1}</h3>${f('n'+i,'الاسم')+f('i'+i,'رابط صورة أو إيموجي')+f('p'+i,'معلومات عامة')+f('s'+i,'معلومات سرية')}`).join('')}
  <h3>القاتل</h3><select id="killer">${[0,1,2,3,4].map(i=>`<option value="${i}">شخصية ${i+1}</option>`).join('')}</select>
- ${[0,1,2,3].map(i=>f('c'+i,'دليل '+(i+1))).join('')+f('reveal','تمثيل الجريمة: كل مشهد في سطر')+btn('احفظ القصة','save()')+btn('✍️ محتوى الألعاب','content()')+btn('👑 فعّل VIP للاعب','grantVip()')+btn('💰 سعر VIP','setPrice()')+btn('رجوع','location.hash="";home()')}`}
+ ${[0,1,2,3].map(i=>f('c'+i,'دليل '+(i+1))).join('')+f('reveal','تمثيل الجريمة: كل مشهد في سطر')+btn('احفظ القصة','save()')+btn('✍️ محتوى الألعاب','content()')+btn('👑 فعّل VIP للاعب','grantVip()')+btn('💰 سعر VIP','setPrice()')+btn('➕ زود رصيد لاعب','addPoints()')+btn('رجوع','location.hash="";home()')}`}
 async function save(){const v=id=>$('#'+id).value.trim();
  if([...document.querySelectorAll('textarea')].some(t=>!t.value.trim()))return alert('املا كل الخانات');
  await set('stories/s'+Date.now(),{title:v('title'),desc:v('desc'),victim:v('victim'),crime:v('crime'),killer:+v('killer'),chars:[0,1,2,3,4].map(i=>C(v('i'+i),v('n'+i),v('p'+i),v('s'+i))),clues:[0,1,2,3].map(i=>v('c'+i)),reveal:v('reveal').split('\n')});
@@ -380,5 +380,6 @@ setInterval(ping,60000);setTimeout(ping,1500);
 let nagKey='',nagT=0;
 setInterval(()=>{const r=R,el=$('#nag');let w=false;if(r?.players?.[pid]&&!r.players[pid].out){const no=o=>!(o||{})[pid];if(!r.game)w=r.phase=='talk'?no(r.done):r.phase=='vote'&&no(r.votes);else if(['spy','who','stop'].includes(r.game))w=r.phase=='play'?no(r.ans):r.phase=='vote'&&no(r.game=='stop'?r.ok:r.votes)}
 const k=w?code+r.phase+r.round+r.n:'';if(k!=nagKey){nagKey=k;nagT=0}else if(k&&++nagT==25){navigator.vibrate?.([200,100,200]);beep(880,660,880)}el.hidden=!(k&&nagT>=25)},1000);
+async function addPoints(){const n=(prompt('اسم اللاعب بالظبط')||'').trim();if(!n)return;const u=await get('users/'+n);if(!u)return alert('مفيش لاعب بالاسم ده');const v=Math.trunc(+prompt('هتزود كام نقطة؟'));if(!v)return;await set(`users/${n}/xp`,(u.xp||0)+v);alert(`تم. رصيد ${n} بقى ${(u.xp||0)+v-(u.spent||0)}`)}
 (async()=>{if(location.hash=='#admin')return admin();const c=localStorage.room,r=c&&ME&&await get('rooms/'+c),id=r&&Object.keys(r.players||{}).find(i=>r.players[i].name==ME.name);if(id){pid=id;code=c;enter()}else home()})();
 </script></body></html>
