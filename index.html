@@ -105,7 +105,7 @@ async function create(){const n=myName();if(!n)return;code=Math.random().toStrin
  await set('rooms/'+code,{host:pid,story:stories[$('#st').value],phase:'lobby',round:0,players:{[pid]:{name:n,photo:ME.photo||null}}});enter()}
 async function join(){const n=myName();if(!n)return;code=$('#cd').value.trim().toUpperCase();
  const r=/^[A-Z0-9]{5}$/.test(code)&&await get('rooms/'+code);if(!r)return alert('الكود مش موجود');
- pid=Object.keys(r.players).find(i=>r.players[i].name==ME.name)||pid;if(!r.players[pid]){if(r.phase!='lobby'||Object.keys(r.players).length>=(r.set?.max||(r.game?8:5))){if(r.set?.nospec)return alert('الغرفة مقفولة');return set(`rooms/${code}/specs/${pid}`,{name:n}).then(enter)}await set(`rooms/${code}/players/${pid}`,{name:n,photo:ME.photo||null})}enter()}
+ pid=Object.keys(r.players).find(i=>r.players[i].name==ME.name)||pid;if(!r.players[pid]){if(r.phase!='lobby'||Object.keys(r.players).length>=maxOf(r)){if(r.set?.nospec)return alert('الغرفة مقفولة');return set(`rooms/${code}/specs/${pid}`,{name:n}).then(enter)}await set(`rooms/${code}/players/${pid}`,{name:n,photo:ME.photo||null})}enter()}
 function enter(){sessionStorage.room=code;watch('rooms/'+code,r=>{if(r){R=r;draw()}})}
 
 const up=o=>Object.entries(o).forEach(([k,v])=>set(`rooms/${code}/${k}`,v));
@@ -184,7 +184,7 @@ async function login(){const n=$('#un').value.trim(),w=$('#pw').value;if(!/^[^.#
 async function setPhoto(f){if(!f)return;ME.photo=await shrink(f,96,'image/jpeg');localStorage.me=JSON.stringify(ME);await set(`users/${ME.name}/photo`,ME.photo);home('me')}
 async function home(tab='games'){if(!ME){app.innerHTML=`<h1>ملف القضية</h1><div class="card"><input id="un" placeholder="اسمك" maxlength="20"><input id="pw" type="password" placeholder="الباسورد">${btn('دخول / حساب جديد','login()')}</div>`;return}
 Object.assign(stories,await get('stories')||{});const q=new URLSearchParams(location.search).get('room')||'';
-const body={games:`<input id="cd" placeholder="كود الغرفة" value="${esc(q)}">${btn('ادخل الغرفة','join()')}${partyCards()}${Object.entries(stories).map(([k,s])=>`<div class="card"><h3>${esc(s.title)}${s.hard?' 🔥 صعب':''}</h3>${esc(s.desc)}${btn('العب',"create('"+esc(k)+"')")}</div>`).join('')}</details>`,
+const body={games:`<input id="cd" placeholder="كود الغرفة" value="${esc(q)}">${btn('ادخل الغرفة','join()')}${duoCards()}${partyCards()}${Object.entries(stories).map(([k,s])=>`<div class="card"><h3>${esc(s.title)}${s.hard?' 🔥 صعب':''}</h3>${esc(s.desc)}${btn('العب',"create('"+esc(k)+"')")}</div>`).join('')}</details>`,
 me:`<div class="card">${ME.photo?pic(ME.photo):'👤'}<h3>${esc(ME.name)}</h3>${levelLine()}<p>اختار أفاتار:</p>${['🦊','🐼','🦁','🐸','👻','🤖','🕵️','😼'].map(e=>`<button style="width:auto" onclick="avatar('${e}')">${e}</button>`).join('')}<p>أو ارفع صورتك:</p><input type="file" accept="image/*" onchange="setPhoto(this.files[0])">${btn('خروج','localStorage.removeItem("me");ME=null;home()')}</div>`,
 help:`<div class="card"><h3>إزاي تلعب</h3>1. واحد يعمل غرفة ويبعت الكود، من 3 لـ 5 لاعبين.<br>2. كل واحد ياخد شخصية، وواحد فيهم القاتل. اقرا جزءك الخاص لوحدك.<br>3. كل جولة بيظهر دليل. اتناقشوا ودوسوا «خلصت كلامي»، والتصويت بيفتح لوحده.<br>4. لو طلعتوا القاتل تكسبوا فورًا. لو بريء، يخرج من التصويت بس يفضل في الشات.<br>5. لو فضل اتنين بس، القاتل يكسب.<br>6. التعادل بيتعاد مرة، ولو اتكرر محدش يخرج.</div>`}[tab];
 app.innerHTML=`<h1>ملف القضية</h1>${body}<p><a class="wa" href="https://wa.me/201097067021" target="_blank">🟢 واتساب: اقترح جيم 01097067021</a></p><p><a style="color:#eee8da" href="#admin" onclick="admin()">لوحة الأدمن</a></p>`}
@@ -233,7 +233,7 @@ const CATS=['👦 ولد','👧 بنت','🐘 حيوان','📦 جماد','🌍 
 const ROOMS=[{a:'12',f:['🔢 الكود هو مجموع رجلين الحيوانات في الحوش','🐔 في الحوش فرختين','🐄 وفيه بقرتين','مفيش أي حيوانات تانية']},{a:'قمر',f:['🌙 بيطلع بالليل','🔤 تلات حروف','أول حرف: قاف','بينور ومش لمبة']},{a:'2510',f:['🔢 أول رقمين: خمسة في خمسة','آخر رقمين: نص العشرين','الكود ٤ أرقام','مفيش أي جمع في الآخر، رصّهم جنب بعض']},{a:'الخميس',f:['📅 المطلوب اسم النهارده','بعد بكرة هيبقى السبت','اكتب اسم يوم من الأسبوع','الإجابة أولها «الـ»']},{a:'3639',f:['الرقم الأول = عدد أضلاع المثلث','الرقم التاني ضعف الأول','الرقم التالت زي الأول','الرقم الرابع = الأول + التاني']},{a:'كتاب',f:['الحرف الأول: أول حرف في «كلب»','الحرف التاني: أول حرف في «تين»','الحرف التالت: أول حرف في «أرنب»','الحرف الرابع: أول حرف في «بطة»']},{a:'642',f:['القفل ٣ أرقام مجموعهم ١٢','كلهم زوجيين ومختلفين','أول رقم هو الأكبر','آخر رقم هو ٢']}];
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const norm=t=>String(t||'').trim().replace(/[أإآ]/g,'ا').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632);
-const partyCards=()=>Object.entries(G).map(([k,[t,n]])=>`<div class="card"><h3>${t}</h3>من ${n} لـ 8${btn('العب',`party_new('${k}')`)}</div>`).join('')+'<details class="folder"><summary>📁 🔪 ألعاب الجريمة</summary>';
+const partyCards=()=>Object.entries(G).filter(([k])=>!DUO.includes(k)).map(([k,[t,n]])=>`<div class="card"><h3>${t}</h3>من ${n} لـ 8${btn('العب',`party_new('${k}')`)}</div>`).join('')+'<details class="folder"><summary>📁 🔪 ألعاب الجريمة</summary>';
 async function party_new(g){code=Math.random().toString(36).slice(2,7).toUpperCase();await set('rooms/'+code,{host:pid,game:g,phase:'lobby',n:0,players:{[pid]:{name:ME.name,photo:ME.photo||null}}});enter()}
 let draft={},picks={},round=-1;
 function go(){const ids=Object.keys(R.players),g=R.game,d=g=='spy'?{spy:rnd(ids),place:rnd(PLACES)}:g=='who'?{q:rnd(QS)}:g=='stop'?{l:rnd([...'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'].filter(c=>!(R.used||'').includes(c)))||'م'}:{i:0,ids:mix([...ROOMS.keys()]).slice(0,3)};if(g=='stop')set(`rooms/${code}/used`,(R.used||'').length>26?d.l:(R.used||'')+d.l);up({d,ans:null,votes:null,ok:null,res:null,n:(R.n||0)+1,phase:'play'})}
@@ -285,7 +285,7 @@ async function back(){if(R?.specs?.[pid]&&!R.players[pid]){await set(`rooms/${co
 const next=Object.keys(R.players).find(i=>i!=pid&&!R.players[i].out);if(R.host==pid&&next)await set(`rooms/${code}/host`,next);await kickP(pid);out()}
 
 function enter(){localStorage.room=code;watch('rooms/'+code,r=>{if(!r)return;const spec=!r.players?.[pid];if(spec&&!r.specs?.[pid])return out();if(r.beat!=beat){beat=r.beat;beatAt=Date.now()}R=r;
-if(spec){$('#bar').innerHTML='';if(r.phase=='lobby'&&Object.keys(r.players).length<(r.set?.max||(r.game?8:5))){set(`rooms/${code}/players/${pid}`,{name:ME.name,photo:ME.photo||null});set(`rooms/${code}/specs/${pid}`,null)}drawChat();return watchView()}
+if(spec){$('#bar').innerHTML='';if(r.phase=='lobby'&&Object.keys(r.players).length<maxOf(r)){set(`rooms/${code}/players/${pid}`,{name:ME.name,photo:ME.photo||null});set(`rooms/${code}/specs/${pid}`,null)}drawChat();return watchView()}
 bar();draw();const k=r.phase+r.round+(r.n||0);if(k!=phaseSeen){if(phaseSeen&&r.phase!='lobby'){navigator.vibrate?.(250);beep(587,784)}phaseSeen=k}})}
 function watchView(){const s=R.story,x=`<h2>👀 بتتفرج</h2><div class="card">${esc(s?s.title:G[R.game][0])}</div>${Object.values(R.players).map(p=>`<div class="card">${esc(p.name)}${p.out?' (خرج)':''}</div>`).join('')}${s?s.clues.slice(0,R.round).map(c=>`<div class="card">${esc(c)}</div>`).join(''):''}${R.phase=='end'?`<h2>${esc(R.result||R.res)}</h2>`:''}`;if(x!=lastH)app.innerHTML=lastH=x}
 const baseBar=bar;
@@ -397,5 +397,25 @@ Object.keys(peers).forEach(i=>{if(!R.voice?.[i])dropPeer(i)});
 for(const [from,m] of Object.entries(R.sig?.[pid]||{})){const key=from+m.type+m.id;if(sigDone.has(key))continue;sigDone.add(key);set(`rooms/${code}/sig/${pid}/${from}`,null);
 if(m.type=='offer'){const pc=newPeer(from);await pc.setRemoteDescription(m);await pc.setLocalDescription(await pc.createAnswer());sigSend(from,pc,m.id)}
 else if(m.id==joinId&&peers[from])await peers[from].setRemoteDescription(m)}},1000);
+
+const DUO=['xo','c4','rps','num'];
+const maxOf=r=>DUO.includes(r.game)?2:(r.set?.max||(r.game?8:5));
+Object.assign(G,{xo:['❌⭕ إكس أو',2],c4:['🔴🟡 أربعة في صف',2],rps:['✊✋✌️ حجر ورقة مقص',2],num:['🔢 خمّن الرقم',2]});
+Object.assign(HELP,{xo:'❌⭕ اعمل 3 ورا بعض.',c4:'🔴🟡 اختار عمود، واعمل 4 ورا بعض.',rps:'✊✋✌️ اختاروا في السر. أول واحد يكسب 3 مرات.',num:'🔢 رقم من 1 لـ 100. خمّنوا بالدور، واللي يجيبه يكسب.'});
+const duoCards=()=>`<details class="folder"><summary>📁 👥 ألعاب لاعبين</summary>${DUO.map(k=>`<div class="card"><h3>${G[k][0]}</h3>لاعبين بس${btn('العب',`party_new('${k}')`)}</div>`).join('')}</details>`;
+const pName=i=>esc(R.players[i]?.name);
+function line(b,w,i){const x=i%w,y=Math.floor(i/w),H=b.length/w,k=w==3?3:4;return [[1,0],[0,1],[1,1],[1,-1]].some(([dx,dy])=>{let n=1;for(const s of [1,-1])for(let j=1;j<k;j++){const a=x+dx*j*s,c=y+dy*j*s;if(a<0||a>=w||c<0||c>=H||b[c*w+a]!=b[i])break;n++}return n>=k})}
+function move(i){const d=R.d,w=R.game=='xo'?3:7;if(d.o[d.t%2]!=pid)return;if(R.game=='c4'){let c=35+i%7;while(c>=0&&d.b[c]!='.')c-=7;i=c}if(i<0||d.b[i]!='.')return;
+const b=d.b.slice(0,i)+(d.t%2?'o':'x')+d.b.slice(i+1);act('d',{...d,b,t:d.t+1});if(line(b,w,i))finish('🏆 كسب '+R.players[pid].name,[pid]);else if(!b.includes('.'))finish('🤝 تعادل',[])}
+function board(d){const w=R.game=='xo'?3:7,s=R.game=='xo'?{x:'❌',o:'⭕'}:{x:'🔴',o:'🟡'};return `<p>${d.o[d.t%2]==pid?'👉 دورك':'⏳ دور '+pName(d.o[d.t%2])} · انت ${s[d.o[0]==pid?'x':'o']}</p><div style="display:grid;grid-template-columns:repeat(${w},1fr);gap:4px;direction:ltr">${[...d.b].map((c,i)=>`<button style="aspect-ratio:1;padding:0;margin:0;font-size:${w==3?44:24}px;background:#33414d" onclick="move(${i})">${s[c]||''}</button>`).join('')}</div>`}
+const grid=n=>({start:ids=>({o:mix(ids),t:0,b:'.'.repeat(n)}),view:board});
+NEW.xo=grid(9);NEW.c4=grid(42);
+NEW.rps={start:ids=>({o:ids,r:1}),view(d){const m=(R.votes||{})[pid];return `<h3>${d.o.map(i=>pName(i)+' '+(d.s?.[i]||0)).join(' — ')}</h3><p>${esc(d.last||'')}</p>${m?'<p>⏳ مستنيين التاني</p>':['✊','✋','✌️'].map((e,i)=>btn(e,`pick('${i}')`)).join('')}`},
+host(d){const V=R.votes||{},[a,b]=d.o,key=code+R.n+'r'+d.r;if(V[a]==null||V[b]==null||lock==key)return;lock=key;const w=(V[a]-V[b]+3)%3,win=w==1?a:w==2?b:null,s={...d.s};if(win)s[win]=(s[win]||0)+1;const E=['✊','✋','✌️'];
+setTimeout(()=>{if(win&&s[win]>=3)return finish('🏆 كسب '+R.players[win].name,[win]);up({votes:null,d:{...d,s,r:d.r+1,last:E[V[a]]+' ضد '+E[V[b]]+(win?' · نقطة لـ '+R.players[win].name:' · تعادل')}})})}};
+NEW.num={start:ids=>({o:mix(ids),t:0,n:1+Math.floor(Math.random()*100),lo:1,hi:100}),view(d){const mineT=d.o[d.t%2]==pid;return `<div class="card">الرقم بين ${d.lo} و ${d.hi}</div><p>${mineT?'👉 دورك':'⏳ دور '+pName(d.o[d.t%2])}</p>${mineT?`<input id="gn" type="number">${btn('خمّن','guess()')}`:''}`}};
+function guess(){const d=R.d,v=+$('#gn').value;if(!(v>=d.lo&&v<=d.hi))return alert('اختار رقم جوه المدى');if(v==d.n)return finish(`🏆 ${R.players[pid].name} جاب الرقم ${v}`,[pid]);act('d',{...d,t:d.t+1,lo:v<d.n?v+1:d.lo,hi:v>d.n?v-1:d.hi})}
+const duoGo=go;go=function(){if(DUO.includes(R.game)&&Object.keys(R.players).length!=2)return alert('اللعبة دي لاعبين بس');duoGo()};
+setInterval(()=>{if(R?.phase=='play'&&DUO.includes(R.game)&&R.host==pid){const a=Object.keys(R.players);if(a.length<2)finish('اللاعب التاني خرج',a)}},1500);
 (async()=>{if(location.hash=='#admin')return admin();const c=localStorage.room,r=c&&ME&&await get('rooms/'+c),id=r&&Object.keys(r.players||{}).find(i=>r.players[i].name==ME.name);if(id){pid=id;code=c;enter()}else home()})();
 </script></body></html>
